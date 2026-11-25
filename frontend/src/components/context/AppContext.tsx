@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { FLEET_VEHICLES } from "@/lib/fleet-data";
-import { getVehicles, TELEMETRY_WS_URL } from "@/hooks/useTelemetry";
+import { getTelemetryWebSocketUrl, getVehicles } from "@/hooks/useTelemetry";
 import type { Vehicle } from "@/types";
 
 export type TelemetriInterval = "5" | "10" | "30" | "60";
@@ -28,6 +28,8 @@ interface WsVehicleUpdate {
   engine_on: boolean;
   fuel_level: number;
   last_update: string;
+  telemetry_source?: "physical" | "simulated";
+  satellites?: number;
 }
 
 interface AppContextValue {
@@ -118,7 +120,7 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
     ) return;
 
     try {
-      const ws = new WebSocket(TELEMETRY_WS_URL);
+      const ws = new WebSocket(getTelemetryWebSocketUrl());
 
       ws.onopen = () => {
         setIsConnected(true);
@@ -140,6 +142,8 @@ export function AppContextProvider({ children }: { children: ReactNode }) {
                 engine_on: update.engine_on,
                 fuel_level: update.fuel_level,
                 last_update: update.last_update,
+                telemetry_source: update.telemetry_source,
+                satellites: update.satellites,
               };
             }
             return v;

@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion } from "motion/react";
 import {
-  Bell, AlertTriangle, MapPinOff, Zap, ShieldAlert,
+  Bell, AlertTriangle, MapPinOff, Zap, ShieldAlert, Fuel,
   CheckCheck, X, Gauge, ArrowRight,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -11,12 +11,14 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import type { Notification, NotificationType } from "@/hooks/useNotifications";
 
 const TYPE_META: Record<NotificationType, { icon: React.ReactNode; colorVar: string; label: string }> = {
-  speeding:     { icon: <Gauge className="h-4 w-4" />,       colorVar: "var(--signal)",     label: "Speeding" },
-  geofence_in:  { icon: <MapPinOff className="h-4 w-4" />,   colorVar: "var(--brand)",      label: "Geofence In" },
-  geofence_out: { icon: <MapPinOff className="h-4 w-4" />,    colorVar: "var(--st-stop)",    label: "Geofence Out" },
-  engine_cut:   { icon: <Zap className="h-4 w-4" />,          colorVar: "var(--st-offline)", label: "Engine Cut" },
+  speeding:     { icon: <Gauge className="h-4 w-4" />,       colorVar: "var(--signal)",     label: "Kecepatan tinggi" },
+  geofence_in:  { icon: <MapPinOff className="h-4 w-4" />,   colorVar: "var(--brand)",      label: "Masuk zona" },
+  geofence_out: { icon: <MapPinOff className="h-4 w-4" />,   colorVar: "var(--st-stop)",    label: "Keluar zona" },
+  engine_cut:   { icon: <Zap className="h-4 w-4" />,         colorVar: "var(--st-offline)", label: "Mesin dimatikan" },
   incident:     { icon: <ShieldAlert className="h-4 w-4" />,  colorVar: "var(--st-offline)", label: "Insiden" },
   offline:      { icon: <AlertTriangle className="h-4 w-4" />, colorVar: "var(--st-offline)", label: "Offline" },
+  fuel_low:     { icon: <Fuel className="h-4 w-4" />,          colorVar: "var(--st-idle)",    label: "BBM rendah" },
+  task_late:    { icon: <AlertTriangle className="h-4 w-4" />, colorVar: "var(--st-delayed)", label: "Tugas terlambat" },
 };
 
 function formatRelative(date: Date): string {
@@ -62,7 +64,9 @@ export function NotificationDropdown({
 
   const handleNotificationClick = (n: Notification) => {
     onMarkRead(n.id);
-    if (n.vehicleId && n.plateNumber) {
+    if (n.href) {
+      router.push(n.href);
+    } else if (n.vehicleId && n.plateNumber) {
       router.push(`/locate?q=${encodeURIComponent(n.plateNumber)}`);
     }
     onClose();
@@ -76,8 +80,8 @@ export function NotificationDropdown({
       initial={{ opacity: 0, y: -4, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -4, scale: 0.98 }}
-      transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 400, damping: 30 }}
-      className="absolute right-0 top-full mt-2 w-96 rounded-xl border border-border bg-surface-1 shadow-elev-3 overflow-hidden z-50"
+      transition={reducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.2, 0, 0, 1] }}
+      className="absolute right-0 top-full z-50 mt-2 w-96 overflow-hidden rounded-lg border border-border bg-surface-1 shadow-elev-3"
       role="dialog"
       aria-label="Notifications"
     >

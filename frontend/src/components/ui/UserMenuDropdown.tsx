@@ -6,15 +6,21 @@ import { User, Settings, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import Link from "next/link";
+import {
+  WORKSPACE_ROLE_META,
+  type WorkspaceRole,
+} from "@/lib/access-control";
 
 interface UserMenuDropdownProps {
   userName: string;
   userRole: string;
   userInitials: string;
+  workspaceRole: WorkspaceRole;
+  onRoleChange: (role: WorkspaceRole) => void;
   onClose: () => void;
 }
 
-export function UserMenuDropdown({ userName, userRole, userInitials, onClose }: UserMenuDropdownProps) {
+export function UserMenuDropdown({ userName, userRole, userInitials, workspaceRole, onRoleChange, onClose }: UserMenuDropdownProps) {
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
@@ -57,6 +63,26 @@ export function UserMenuDropdown({ userName, userRole, userInitials, onClose }: 
           <p className="text-sm font-semibold text-foreground truncate">{userName}</p>
           <p className="text-xs text-muted truncate">{userRole}</p>
         </div>
+      </div>
+
+      <div className="border-b border-border px-3 py-3">
+        <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted">Mode akses lokal</p>
+        <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Pilih peran workspace">
+          {(Object.keys(WORKSPACE_ROLE_META) as WorkspaceRole[]).map((role) => (
+            <button
+              key={role}
+              type="button"
+              role="radio"
+              aria-checked={workspaceRole === role}
+              title={WORKSPACE_ROLE_META[role].description}
+              onClick={() => onRoleChange(role)}
+              className={`h-7 border px-1 text-[10px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand ${workspaceRole === role ? "border-brand bg-brand text-slate-950" : "border-border text-muted hover:bg-surface-2 hover:text-foreground"}`}
+            >
+              {role === "operator" ? "Operator" : role === "dispatcher" ? "Dispatch" : "Admin"}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-[10px] leading-4 text-muted">{WORKSPACE_ROLE_META[workspaceRole].description}</p>
       </div>
 
       {/* Menu items */}

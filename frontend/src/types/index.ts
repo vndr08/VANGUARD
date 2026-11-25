@@ -15,6 +15,8 @@ export interface Vehicle {
   odometer: number;
   last_update: string;
   driver_name: string | null;
+  telemetry_source?: "physical" | "simulated";
+  satellites?: number;
 }
 
 export interface DashboardStats {
@@ -39,4 +41,6 @@ export interface TelemetryUpdate {
   engine_on: boolean;
   fuel_level: number;
   last_update: string;
+  telemetry_source?: "physical" | "simulated";
+  satellites?: number;
 }

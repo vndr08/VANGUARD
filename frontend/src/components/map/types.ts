@@ -117,13 +117,28 @@ export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
 /* ─── MapLibre style URLs ────────────────────────────────────────────────── */
 
 /**
- * Carto dark-matter-gl-style — vector basemap, hosted & maintained by Carto.
- * MapLibre GL v3 compatible. Load via URL; apply graphite color overrides
- * (water #0E141B, land #0B0E11, roads #1C2128, labels #5E6773) in the
- * map's "idle" event via setPaintProperty — do NOT inline in the JSON.
+ * OpenStreetMap keeps roads, place labels, and administrative boundaries
+ * readable at operational zoom levels without requiring a client-side key.
  */
-export const GRAPHITE_DARK_STYLE =
-  "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
+export const OPERATIONAL_MAP_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  name: "VANGUARD Operational Standard",
+  sources: {
+    "openstreetmap": {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    },
+  },
+  layers: [
+    { id: "background", type: "background", paint: { "background-color": "#E9ECE6" } },
+    { id: "openstreetmap-layer", type: "raster", source: "openstreetmap" },
+  ],
+};
+
+/** Backwards-compatible alias for map surfaces that have not migrated names. */
+export const GRAPHITE_DARK_STYLE = OPERATIONAL_MAP_STYLE;
 
 /** ESRI World Imagery — satellite/aerial view.
  * Free tier: no API key required for tile access.
@@ -215,7 +230,7 @@ export const TRAFFIC_STYLE: maplibregl.StyleSpecification = {
 export type BasemapLayer = "basemap" | "satellite" | "traffic";
 
 export const BASEMAP_STYLES: Record<BasemapLayer, maplibregl.StyleSpecification | string> = {
-  basemap: GRAPHITE_DARK_STYLE,
+  basemap: OPERATIONAL_MAP_STYLE,
   satellite: SATELLITE_STYLE,
   traffic: TRAFFIC_STYLE,
 };

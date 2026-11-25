@@ -1,316 +1,233 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import {
-  Download,
-  MapPin,
-  MapPinned,
-  Search,
-  X,
-} from "lucide-react";
-import {
-  TableContainer,
-  TableHead,
-  TableHeadCell,
-  TableBody,
-  TableRow,
-  TableCell,
-} from "@/components/ui/Table";
+import { Download, MapPin, Plus, Route, Save, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Card, EmptyState } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/Card";
+import { PageCommandBar, PageCommandTitle, PageMetric, PageToolbar } from "@/components/ui/PageChrome";
 import { downloadCsv } from "@/lib/csv";
+import { createPersistentGeofence } from "@/lib/operations-api";
 import { DEFAULT_LAYER_VISIBILITY } from "@/components/map/types";
+import type { GeofenceZone, ZoneType } from "@/lib/safety-data";
 import {
-  GEOFENCE_ZONES,
-  type GeofenceZone,
-  type ZoneStatus,
-  type ZoneType,
-} from "@/lib/safety-data";
+  createGeozone,
+  createRouteTemplate,
+  loadGeozones,
+  loadRouteTemplates,
+  persistGeozone,
+  persistRouteTemplate,
+  resolveRouteTemplate,
+  type RouteTemplate,
+} from "@/lib/geozone-store";
+import { useAccessControl } from "@/lib/access-control";
 
-/* ─── Types ─────────────────────────────────────────────────────────────────── */
+type ViewMode = "zones" | "routes";
+type DraftPoint = { lat: number; lng: number };
+const FIELD_CLASS = "h-9 w-full border border-border bg-surface-1 px-3 text-sm text-foreground placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20";
 
-function SummaryItem({ label, value, color }: { label: string; value: number; color?: string }) {
-  return (
-    <div className="flex items-baseline gap-2 px-3 first:pl-0 last:pr-0">
-      <span className="text-[10px] font-semibold uppercase tracking-widest text-muted">{label}</span>
-      <span className="font-mono text-sm font-semibold tabular-nums" style={color ? { color } : undefined}>{value}</span>
-    </div>
-  );
-}
-
-/* ─── Geofence Map Preview (lazy, SSR-safe) ─────────────────────────────────── */
-
-const GeofenceMapPreview = dynamic(() => import("@/components/map/MapView").then((m) => {
-  return function GeofenceMapInner({ zones, selectedId }: { zones: GeofenceZone[]; selectedId: string | null }) {
-    const selectedZone = zones.find((zone) => zone.id === selectedId);
-    // Convert zones to MapVehicle shape — cast to any to bypass strict Vehicle extension fields
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const vehicles: any[] = zones
-      .filter((z) => z.status === "active")
-      .map((z) => ({
-        id: zones.findIndex((zone) => zone.id === z.id) + 1,
-        plate_number: z.name.slice(0, 12),
-        status: "stop" as const,
-        displayStatus: "stop" as const,
-        lat: z.lat,
-        lng: z.lng,
-        displayLat: z.lat,
-        displayLng: z.lng,
-        heading: 0,
-        displayHeading: 0,
-        speed: 0,
-        fuel_level: 0,
-        odometer: 0,
-        vehicle_type: "truck",
-        brand: z.type,
-        model: "",
-        year: 2024,
-        latitude: z.lat,
-        longitude: z.lng,
-        engine_on: false,
-        last_update: "",
-        driver_name: null,
-      }));
-
+const GeofenceMap = dynamic(() => import("@/components/map/MapView").then((module) => {
+  return function GeofenceMapInner({ zones, selected, selectedRoute, draftPoint, draftRadius, onMapClick }: {
+    zones: GeofenceZone[];
+    selected: GeofenceZone | null;
+    selectedRoute: { origin: GeofenceZone; destination: GeofenceZone } | null;
+    draftPoint: DraftPoint | null;
+    draftRadius: number;
+    onMapClick?: (point: DraftPoint) => void;
+  }) {
     return (
-      <m.default
-        key={selectedZone?.id ?? "all-zones"}
-        vehicles={vehicles}
-        selectedId={selectedZone ? zones.findIndex((zone) => zone.id === selectedZone.id) + 1 : null}
-        className="w-full h-full"
-        center={selectedZone ? [selectedZone.lng, selectedZone.lat] : [107, -6.5]}
-        zoom={selectedZone ? 12 : 8}
+      <module.default
+        key={draftPoint ? "geozone-editor" : selectedRoute ? `${selectedRoute.origin.id}-${selectedRoute.destination.id}` : selected?.id ?? "geozone-map"}
+        vehicles={[]}
+        className="h-full w-full"
+        center={draftPoint ? [draftPoint.lng, draftPoint.lat] : selectedRoute ? [(selectedRoute.origin.lng + selectedRoute.destination.lng) / 2, (selectedRoute.origin.lat + selectedRoute.destination.lat) / 2] : selected ? [selected.lng, selected.lat] : [107, -6.5]}
+        zoom={draftPoint ? 12 : selectedRoute ? 8 : selected ? 12 : 8}
         pitch={0}
         visibility={{ ...DEFAULT_LAYER_VISIBILITY, geofence: true, cluster: false }}
+        geofenceZones={zones}
+        onMapClick={onMapClick}
+        draftGeofence={draftPoint ? { ...draftPoint, radius: draftRadius, color: "#00AFC1" } : null}
+        geofenceRoute={selectedRoute}
       />
     );
   };
 }), { ssr: false });
 
-/* ─── Main Page ─────────────────────────────────────────────────────────────── */
-
 export default function GeofencesPage() {
-  const zones = GEOFENCE_ZONES;
-  const [selected, setSelected] = useState<GeofenceZone | null>(GEOFENCE_ZONES[0] ?? null);
-  const [search, setSearch] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const [filterType, setFilterType] = useState<ZoneType | "all">("all");
-  const [filterStatus, setFilterStatus] = useState<ZoneStatus | "all">("all");
+  const { can } = useAccessControl();
+  const canManageGeofences = can("geofence:manage");
+  const [zones, setZones] = useState<GeofenceZone[]>([]);
+  const [routes, setRoutes] = useState<RouteTemplate[]>([]);
+  const [view, setView] = useState<ViewMode>("zones");
+  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
+  const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
+  const [zoneEditorOpen, setZoneEditorOpen] = useState(false);
+  const [routeEditorOpen, setRouteEditorOpen] = useState(false);
+  const [draftPoint, setDraftPoint] = useState<DraftPoint | null>(null);
+  const [zoneName, setZoneName] = useState("");
+  const [zoneType, setZoneType] = useState<ZoneType>("Depot");
+  const [zoneRadius, setZoneRadius] = useState(500);
+  const [zoneNotes, setZoneNotes] = useState("");
+  const [routeName, setRouteName] = useState("");
+  const [originZoneId, setOriginZoneId] = useState("");
+  const [destinationZoneId, setDestinationZoneId] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [isSavingZone, setIsSavingZone] = useState(false);
 
   useEffect(() => {
-    if (searchOpen) searchInputRef.current?.focus();
-  }, [searchOpen]);
+    const nextZones = loadGeozones();
+    const nextRoutes = loadRouteTemplates();
+    setZones(nextZones);
+    setRoutes(nextRoutes);
+    setSelectedZoneId(nextZones[0]?.id ?? null);
+    setSelectedRouteId(nextRoutes[0]?.id ?? null);
+    setOriginZoneId(nextZones[0]?.id ?? "");
+    setDestinationZoneId(nextZones[1]?.id ?? "");
+  }, []);
 
-  const counts = useMemo(() => ({
-    total: zones.length,
-    aktif: zones.filter((z) => z.status === "active").length,
-    circle: zones.filter((z) => z.shape === "circle").length,
-    polygon: zones.filter((z) => z.shape === "polygon").length,
-  }), [zones]);
+  const selectedZone = zones.find((zone) => zone.id === selectedZoneId) ?? null;
+  const selectedRoute = routes.find((route) => route.id === selectedRouteId) ?? null;
+  const selectedRouteZones = selectedRoute ? resolveRouteTemplate(selectedRoute, zones) : null;
+  const activeZones = useMemo(() => zones.filter((zone) => zone.status === "active").length, [zones]);
+  const handleMapClick = useCallback((point: DraftPoint) => { setDraftPoint(point); setError(null); }, []);
 
-  const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return zones.filter((z) => {
-      if (q && !z.name.toLowerCase().includes(q)) return false;
-      if (filterType !== "all" && z.type !== filterType) return false;
-      if (filterStatus !== "all" && z.status !== filterStatus) return false;
-      return true;
-    });
-  }, [zones, search, filterType, filterStatus]);
+  function openZoneEditor() {
+    if (!canManageGeofences) return;
+    setView("zones"); setZoneEditorOpen(true); setRouteEditorOpen(false); setDraftPoint(null); setError(null);
+  }
+
+  function openRouteEditor() {
+    if (!canManageGeofences) return;
+    setView("routes"); setRouteEditorOpen(true); setZoneEditorOpen(false); setError(null);
+  }
+
+  async function saveZone(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canManageGeofences) return;
+    if (isSavingZone) return;
+    try {
+      if (!draftPoint) throw new Error("Klik peta untuk menentukan pusat geozone");
+      setIsSavingZone(true);
+      const draft = createGeozone({ name: zoneName, type: zoneType, lat: draftPoint.lat, lng: draftPoint.lng, radius: zoneRadius, notes: zoneNotes }, Date.now());
+      const operationsGeofenceId = await createPersistentGeofence(draft);
+      const zone = operationsGeofenceId ? { ...draft, operationsGeofenceId } : draft;
+      persistGeozone(zone);
+      setZones((current) => [...current, zone]);
+      setSelectedZoneId(zone.id);
+      setZoneEditorOpen(false); setDraftPoint(null); setZoneName(""); setZoneNotes(""); setError(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Geozone tidak dapat disimpan");
+    } finally {
+      setIsSavingZone(false);
+    }
+  }
+
+  function saveRoute(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canManageGeofences) return;
+    try {
+      const route = createRouteTemplate(routeName, originZoneId, destinationZoneId, zones, Date.now());
+      persistRouteTemplate(route);
+      setRoutes((current) => [...current, route]);
+      setSelectedRouteId(route.id);
+      setRouteEditorOpen(false); setRouteName(""); setError(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Rute tidak dapat disimpan");
+    }
+  }
 
   function handleExport() {
-    downloadCsv(
-      "vanguard-geofence.csv",
-      ["id", "name", "type", "shape", "latitude", "longitude", "radius_m", "status", "units", "notes"],
-      rows.map((zone) => [zone.id, zone.name, zone.type, zone.shape, zone.lat, zone.lng, zone.radius, zone.status, zone.units, zone.notes])
-    );
+    downloadCsv("vanguard-geozone.csv", ["id", "name", "type", "latitude", "longitude", "radius_m", "status", "notes"], zones.map((zone) => [zone.id, zone.name, zone.type, zone.lat, zone.lng, zone.radius, zone.status, zone.notes]));
   }
-
-  function resetFilters() {
-    setSearch("");
-    setFilterType("all");
-    setFilterStatus("all");
-  }
-
-  const isFiltered = search !== "" || filterType !== "all" || filterStatus !== "all";
 
   return (
-    <div className="flex h-[calc(100dvh-3.625rem)] max-h-[calc(100dvh-3.625rem)] min-h-0 flex-col overflow-hidden">
-      <header className="flex h-12 shrink-0 items-center gap-4 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        <div className="flex shrink-0 items-baseline gap-2">
-          <h1 className="text-sm font-semibold text-foreground">Geofence</h1>
-          <span className="font-mono text-xs tabular-nums text-muted">{counts.total} zona</span>
+    <div className="flex h-[calc(100dvh-3.625rem)] min-h-0 flex-col overflow-hidden">
+      <PageCommandBar>
+        <PageCommandTitle title="Geofence & Rute" meta="Master lokasi operasional" />
+        <div className="flex shrink-0 divide-x divide-border"><PageMetric label="Zona" value={zones.length} /><PageMetric label="Aktif" value={activeZones} /><PageMetric label="Rute" value={routes.length} /></div>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <Button variant="secondary" size="sm" icon={<Download className="h-4 w-4" />} onClick={handleExport}>Export</Button>
+          <Button variant="secondary" size="sm" icon={<Route className="h-4 w-4" />} onClick={openRouteEditor} disabled={!canManageGeofences} title={!canManageGeofences ? "Hanya Administrator yang dapat mengelola rute" : undefined}>Rute From - To</Button>
+          <Button size="sm" icon={<Plus className="h-4 w-4" />} onClick={openZoneEditor} disabled={!canManageGeofences} title={!canManageGeofences ? "Hanya Administrator yang dapat membuat geozone" : undefined}>Geozone baru</Button>
         </div>
-        <div className="flex shrink-0 items-center divide-x divide-border">
-          <SummaryItem label="Total" value={counts.total} />
-          <SummaryItem label="Aktif" value={counts.aktif} color="var(--st-driving)" />
-          <SummaryItem label="Lingkaran" value={counts.circle} />
-          <SummaryItem label="Poligon" value={counts.polygon} />
-        </div>
-        <div className="ml-auto flex shrink-0 items-center">
-          <Button variant="secondary" size="sm" icon={<Download className="h-4 w-4" />} onClick={handleExport} aria-label="Export data geofence">
-            Export
-          </Button>
-        </div>
-      </header>
+      </PageCommandBar>
 
-      {/* ─── Toolbar ────────────────────────────────────────────────────────── */}
-      <div className="flex h-11 shrink-0 min-w-0 items-center gap-2 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        {searchOpen ? (
-          <div className="relative flex w-72 shrink-0 items-center gap-2">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
-            <input ref={searchInputRef} type="text" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(event) => {
-              if (event.key === "Escape") { setSearch(""); setSearchOpen(false); }
-            }} placeholder="Cari nama zona..." aria-label="Cari zona"
-              className="h-8 min-w-0 flex-1 border border-border bg-surface-1 pl-8 pr-3 text-xs text-foreground placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
-            <button type="button" onClick={() => { setSearch(""); setSearchOpen(false); }} className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Tutup pencarian"><X className="h-4 w-4" /></button>
+      <PageToolbar className="gap-1">
+        <button onClick={() => setView("zones")} className={`h-8 px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-brand ${view === "zones" ? "bg-foreground text-surface-1" : "text-muted hover:bg-surface-2"}`}>Daftar geozone</button>
+        <button onClick={() => setView("routes")} className={`h-8 px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-brand ${view === "routes" ? "bg-foreground text-surface-1" : "text-muted hover:bg-surface-2"}`}>Rute From - To</button>
+        <p className="ml-3 text-xs text-muted">Gambar zona terlebih dahulu, lalu hubungkan geozone asal dan tujuan.</p>
+      </PageToolbar>
+
+      <div className="flex min-h-0 flex-1">
+        <aside className="flex w-[380px] shrink-0 flex-col overflow-hidden border-r border-border bg-surface-1">
+          <div className="border-b border-border px-4 py-3"><p className="text-xs font-semibold text-foreground">{view === "zones" ? "Geozone tersimpan" : "Template rute"}</p><p className="mt-0.5 text-[11px] text-muted">{view === "zones" ? "Klik baris untuk memusatkan peta." : "Rute ini tersedia saat menambahkan task."}</p></div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {view === "zones" ? zones.map((zone) => (
+              <button key={zone.id} onClick={() => setSelectedZoneId(zone.id)} className={`flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-brand ${selectedZoneId === zone.id ? "bg-surface-2" : "hover:bg-surface-2/60"}`}>
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: zone.color }} />
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-foreground">{zone.name}</span><span className="text-xs text-muted">{zone.type} · radius {zone.radius} m</span></span>
+                <span className="font-mono text-[10px] uppercase text-muted">{zone.operationsGeofenceId ? "tersinkron" : zone.status === "active" ? "aktif" : "nonaktif"}</span>
+              </button>
+            )) : routes.map((route) => {
+              const endpoints = resolveRouteTemplate(route, zones);
+              return <button key={route.id} onClick={() => { setSelectedRouteId(route.id); if (endpoints) setSelectedZoneId(endpoints.origin.id); }} className={`w-full border-b border-border px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-brand ${selectedRouteId === route.id ? "bg-surface-2" : "hover:bg-surface-2/60"}`}><span className="block truncate text-sm font-semibold text-foreground">{route.name}</span><span className="mt-1 flex items-center gap-2 text-xs text-muted"><span className="truncate">{endpoints?.origin.name ?? "Zona tidak ditemukan"}</span><Route className="h-3.5 w-3.5 shrink-0 text-brand" /><span className="truncate">{endpoints?.destination.name ?? "Zona tidak ditemukan"}</span></span></button>;
+            })}
           </div>
-        ) : (
-          <button type="button" onClick={() => setSearchOpen(true)} className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Cari zona"><Search className="h-4 w-4" /></button>
-        )}
+        </aside>
 
-        <div className="flex shrink-0 items-center gap-1">
-            {!searchOpen && <span className="mr-1 text-[10px] font-semibold uppercase tracking-widest text-muted">Tipe</span>}
-            {(["all", "Depot", "Customer", "Port", "Checkpoint"] as (ZoneType | "all")[]).map((f) => (
-              <button key={f} onClick={() => setFilterType(f)}
-                className={"h-7 shrink-0 border border-border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand " + (filterType === f ? "bg-brand text-slate-950" : "text-muted hover:bg-surface-2 hover:text-foreground")} aria-pressed={filterType === f}>
-                {f === "all" ? "Semua" : f}
-              </button>
-            ))}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1 border-l border-border pl-2">
-            <span className="mr-1 text-[10px] font-semibold uppercase tracking-widest text-muted">Status</span>
-            {(["all", "active", "inactive"] as (ZoneStatus | "all")[]).map((f) => (
-              <button key={f} onClick={() => setFilterStatus(f)}
-                className={"h-7 shrink-0 border border-border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand " + (filterStatus === f ? "bg-brand text-slate-950" : "text-muted hover:bg-surface-2 hover:text-foreground")} aria-pressed={filterStatus === f}>
-                {f === "all" ? "Semua" : f === "active" ? "Aktif" : "Nonaktif"}
-              </button>
-            ))}
-        </div>
-
-          {isFiltered && (
-            <button onClick={resetFilters}
-              className="flex h-7 shrink-0 items-center gap-1 border border-border px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand">
-              <X className="h-3 w-3" />Reset
-            </button>
-          )}
-      </div>
-
-      {/* ─── Content: 2-column ────────────────────────────────────────────── */}
-      <div className="flex-1 overflow-hidden flex">
-        {/* ── LEFT: Zone list ──────────────────────────────────────────────── */}
-        <div className="flex w-[360px] shrink-0 flex-col overflow-hidden border-r border-border bg-surface-1">
-          {rows.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center p-6">
-              <EmptyState
-                icon={<MapPinned className="w-8 h-8 opacity-40" />}
-                title={isFiltered ? "Tidak ada zona" : "Belum ada zona"}
-                description={isFiltered ? "Tidak ada zona yang cocok dengan filter." : "Belum ada zona dalam sumber data geofence."}
-                action={isFiltered ? (
-                  <Button variant="secondary" size="sm" onClick={resetFilters}>Reset Filter</Button>
-                ) : undefined}
-              />
-            </div>
-          ) : (
-            <div className="flex-1 overflow-y-auto">
-              <TableContainer scrollable={false} className="v2-geofence-table border-0 [&_td]:!px-3 [&_td]:!py-2 [&_th]:!h-9 [&_th]:!px-3 [&_th]:!py-0">
-                <TableHead>
-                  <tr>
-                    <TableHeadCell width={160}>Zona</TableHeadCell>
-                    <TableHeadCell width={76}>Tipe</TableHeadCell>
-                    <TableHeadCell width={64}>Radius</TableHeadCell>
-                    <TableHeadCell width={60} className="text-right">Unit</TableHeadCell>
-                  </tr>
-                </TableHead>
-                <TableBody>
-                  {rows.map((z) => {
-                    return (
-                      <TableRow
-                        key={z.id}
-                        selectable
-                        selected={selected?.id === z.id}
-                        onClick={() => setSelected(selected?.id === z.id ? null : z)}
-                        className="group"
-                      >
-                        {/* Nama */}
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: z.color }} />
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-foreground truncate">{z.name}</p>
-                            </div>
-                          </div>
-                        </TableCell>
-                        {/* Tipe */}
-                        <TableCell>
-                          <span className="whitespace-nowrap text-[10px] font-semibold uppercase tracking-wide text-muted">
-                            {z.type}
-                          </span>
-                        </TableCell>
-                        {/* Radius */}
-                        <TableCell>
-                          <span className="text-xs font-mono tabular-nums font-medium text-foreground">{z.radius}m</span>
-                        </TableCell>
-                        {/* Units */}
-                        <TableCell className="text-right">
-                          <span className="text-xs font-mono tabular-nums font-semibold text-foreground">{z.units}</span>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </TableContainer>
+        <main className="relative min-w-0 flex-1 bg-bg">
+          <GeofenceMap zones={zones} selected={selectedZone} selectedRoute={view === "routes" ? selectedRouteZones : null} draftPoint={draftPoint} draftRadius={zoneRadius} onMapClick={zoneEditorOpen ? handleMapClick : undefined} />
+          {!zoneEditorOpen && !routeEditorOpen && selectedZone && (
+            <div className="absolute right-3 top-3 z-dock w-72 border border-border bg-surface-1 p-4 shadow-elev-2">
+              <div className="flex items-start gap-3"><MapPin className="mt-0.5 h-4 w-4 text-brand" /><div className="min-w-0"><p className="truncate text-sm font-semibold text-foreground">{selectedZone.name}</p><p className="mt-1 font-mono text-[11px] text-muted">{selectedZone.lat.toFixed(6)}, {selectedZone.lng.toFixed(6)}</p></div></div>
+              <p className="mt-3 border-t border-border pt-3 text-xs text-muted">{selectedZone.operationsGeofenceId ? "Siap untuk otomatisasi tugas" : "Belum tersinkron ke backend operasi"}</p>
+              {selectedRouteZones && view === "routes" && <p className="mt-3 border-t border-border pt-3 text-xs text-muted">Tujuan: <span className="font-medium text-foreground">{selectedRouteZones.destination.name}</span></p>}
             </div>
           )}
-        </div>
 
-        {/* ── RIGHT: Map preview ─────────────────────────────────────────── */}
-        <div className="flex-1 relative overflow-hidden bg-bg">
-          {selected ? (
-            <>
-              <GeofenceMapPreview zones={zones} selectedId={selected.id} />
-              {/* Selected zone overlay card */}
-              <div className="absolute right-3 top-3 z-dock w-[288px]">
-                <Card padding="sm">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: selected.color }} />
-                      <h3 className="text-sm font-semibold text-foreground truncate">{selected.name}</h3>
-                    </div>
-                    <button onClick={() => setSelected(null)} className="shrink-0 p-1 rounded text-muted hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand" aria-label="Tutup pratinjau">
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-y border-border py-2 text-xs">
-                    <div><dt className="text-[10px] uppercase tracking-wide text-muted">Tipe</dt><dd className="mt-0.5 font-medium text-foreground">{selected.type}</dd></div>
-                    <div><dt className="text-[10px] uppercase tracking-wide text-muted">Radius</dt><dd className="mt-0.5 font-mono tabular-nums font-medium text-foreground">{selected.radius}m</dd></div>
-                    <div><dt className="text-[10px] uppercase tracking-wide text-muted">Unit</dt><dd className="mt-0.5 font-medium text-foreground">{selected.units} kendaraan</dd></div>
-                    <div><dt className="text-[10px] uppercase tracking-wide text-muted">Status</dt><dd className="mt-0.5 font-medium text-foreground">{selected.status === "active" ? "Aktif" : "Nonaktif"}</dd></div>
-                  </dl>
-                  <p className="mt-2 text-[11px] font-mono tabular-nums text-muted">{selected.lat.toFixed(6)}, {selected.lng.toFixed(6)}</p>
-                  {selected.notes && (
-                    <div className="mt-2 border-t border-border pt-2">
-                      <p className="text-xs text-muted">{selected.notes}</p>
-                    </div>
-                  )}
-                </Card>
+          {zoneEditorOpen && (
+            <form onSubmit={saveZone} className="absolute right-3 top-3 z-dock w-[340px] border border-border bg-surface-1 p-4 shadow-elev-2">
+              <EditorHeader title="Geozone baru" onClose={() => { setZoneEditorOpen(false); setDraftPoint(null); setError(null); }} />
+              <p className="mt-2 border-l-2 border-brand pl-2 text-xs text-muted">Klik peta untuk menentukan pusat zona. Lingkaran mengikuti radius.</p>
+              <div className="mt-4 space-y-3">
+                <Field label="Nama geozone"><input value={zoneName} onChange={(event) => setZoneName(event.target.value)} className={FIELD_CLASS} placeholder="Contoh: DC Bekasi" /></Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Tipe"><select value={zoneType} onChange={(event) => setZoneType(event.target.value as ZoneType)} className={FIELD_CLASS}><option>Depot</option><option>Customer</option><option>Port</option><option>Checkpoint</option></select></Field>
+                  <Field label="Radius (meter)"><input type="number" min={50} max={5000} value={zoneRadius} onChange={(event) => setZoneRadius(Number(event.target.value))} className={FIELD_CLASS} /></Field>
+                </div>
+                <Field label="Catatan"><input value={zoneNotes} onChange={(event) => setZoneNotes(event.target.value)} className={FIELD_CLASS} placeholder="Opsional" /></Field>
+                <div className="border-y border-border py-2 font-mono text-[11px] text-muted">{draftPoint ? `${draftPoint.lat.toFixed(6)}, ${draftPoint.lng.toFixed(6)}` : "Titik belum dipilih"}</div>
+                {error && <p role="alert" className="text-xs text-critical">{error}</p>}
+                <Button type="submit" className="w-full" loading={isSavingZone} icon={<Save className="h-4 w-4" />}>Simpan geozone</Button>
               </div>
-            </>
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <EmptyState
-                icon={<MapPin className="w-8 h-8 opacity-40" />}
-                title="Pilih zona untuk pratinjau"
-                description="Klik zona di daftar untuk melihat lokasi di peta."
-              />
-            </div>
+            </form>
           )}
-        </div>
-      </div>
 
+          {routeEditorOpen && (
+            <form onSubmit={saveRoute} className="absolute right-3 top-3 z-dock w-[340px] border border-border bg-surface-1 p-4 shadow-elev-2">
+              <EditorHeader title="Rute From - To" onClose={() => { setRouteEditorOpen(false); setError(null); }} />
+              <p className="mt-2 text-xs text-muted">Pilih dua geozone yang sudah dibuat. Rute ini akan menjadi pilihan saat Add Task.</p>
+              <div className="mt-4 space-y-3">
+                <Field label="Nama rute"><input value={routeName} onChange={(event) => setRouteName(event.target.value)} className={FIELD_CLASS} placeholder="Otomatis dari asal dan tujuan" /></Field>
+                <Field label="From"><select value={originZoneId} onChange={(event) => setOriginZoneId(event.target.value)} className={FIELD_CLASS}>{zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}</select></Field>
+                <Field label="To"><select value={destinationZoneId} onChange={(event) => setDestinationZoneId(event.target.value)} className={FIELD_CLASS}>{zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}</select></Field>
+                {error && <p role="alert" className="text-xs text-critical">{error}</p>}
+                <Button type="submit" className="w-full" icon={<Save className="h-4 w-4" />}>Simpan rute</Button>
+              </div>
+            </form>
+          )}
+
+          {zones.length === 0 && <div className="absolute inset-0 flex items-center justify-center"><EmptyState icon={<MapPin className="h-8 w-8" />} title="Belum ada geozone" description="Buat geozone pertama dari titik di peta." /></div>}
+        </main>
+      </div>
     </div>
   );
+}
+
+function EditorHeader({ title, onClose }: { title: string; onClose: () => void }) {
+  return <div className="flex items-center justify-between"><h2 className="text-sm font-semibold text-foreground">{title}</h2><button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center text-muted hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand" aria-label="Tutup"><X className="h-4 w-4" /></button></div>;
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block text-xs font-medium text-muted"><span className="mb-1.5 block">{label}</span>{children}</label>;
 }

@@ -1,11 +1,22 @@
 import type { Vehicle } from "@/types";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "";
 
-export const TELEMETRY_WS_URL = WS_BASE_URL.endsWith("/ws/tracking")
-  ? WS_BASE_URL
-  : `${WS_BASE_URL.replace(/\/$/, "")}/ws/tracking`;
+function appendTrackingPath(baseUrl: string): string {
+  return baseUrl.endsWith("/ws/tracking")
+    ? baseUrl
+    : `${baseUrl.replace(/\/$/, "")}/ws/tracking`;
+}
+
+export function getTelemetryWebSocketUrl(): string {
+  const configuredUrl = process.env.NEXT_PUBLIC_WS_URL?.trim();
+  if (configuredUrl) return appendTrackingPath(configuredUrl);
+
+  if (typeof window === "undefined") return "/ws/tracking";
+
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}/ws/tracking`;
+}
 
 async function fetchApi<T>(endpoint: string): Promise<T | null> {
   try {

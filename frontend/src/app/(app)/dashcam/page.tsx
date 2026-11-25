@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { motion } from "motion/react";
 import {
   Camera,
   Maximize2,
@@ -13,6 +14,7 @@ import {
 import { StatusPill } from "@/components/ui/Badge";
 import { Button, IconButton } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/Card";
+import { PageCommandBar, PageCommandTitle, PageMetric } from "@/components/ui/PageChrome";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { FLEET_VEHICLES } from "@/lib/fleet-data";
 import { DASHCAM_ARCHIVES, type DashcamArchive } from "@/lib/evidence-data";
@@ -50,15 +52,6 @@ const CAMERA_UNIT_LIST: CameraUnit[] = DASHCAM_ARCHIVES.flatMap((archive) => {
     },
   }] : [];
 });
-
-function SummaryItem({ label, value, color }: { label: string; value: number; color?: string }) {
-  return (
-    <div className="flex items-baseline gap-2 px-3 first:pl-0 last:pr-0">
-      <span className="text-[10px] font-semibold uppercase tracking-widest text-muted">{label}</span>
-      <span className="font-mono text-sm font-semibold tabular-nums" style={color ? { color } : undefined}>{value}</span>
-    </div>
-  );
-}
 
 /* ─── Camera Feed Placeholder ───────────────────────────────────────────────── */
 
@@ -147,6 +140,7 @@ function CameraFeed({
 
 function DashcamPageContent() {
   const searchParams = useSearchParams();
+  const reducedMotion = useReducedMotion();
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -206,15 +200,12 @@ function DashcamPageContent() {
 
   return (
     <div className="flex h-[calc(100dvh-3.625rem)] max-h-[calc(100dvh-3.625rem)] min-h-0 flex-col overflow-hidden">
-      <header className="flex h-12 shrink-0 items-center gap-4 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        <div className="flex shrink-0 items-baseline gap-2">
-          <h1 className="text-sm font-semibold text-foreground">Dashcam</h1>
-          <span className="font-mono text-xs tabular-nums text-muted">{CAMERA_UNIT_LIST.length} unit</span>
-        </div>
+      <PageCommandBar>
+        <PageCommandTitle title="Dashcam" meta={`${CAMERA_UNIT_LIST.length} unit`} />
         <div className="flex shrink-0 items-center divide-x divide-border">
-          <SummaryItem label="Online" value={counts.unitOnline} color="var(--st-driving)" />
-          <SummaryItem label="Kamera" value={counts.kameraAktif} color="var(--brand)" />
-          <SummaryItem label="Offline" value={counts.offline} color="var(--st-offline)" />
+          <PageMetric label="Online" value={counts.unitOnline} color="var(--st-driving)" />
+          <PageMetric label="Kamera" value={counts.kameraAktif} color="var(--brand)" />
+          <PageMetric label="Offline" value={counts.offline} color="var(--st-offline)" />
         </div>
         <div className="ml-auto flex shrink-0 items-center">
             <div className="flex h-8 items-center border border-border bg-surface-2 p-0.5">
@@ -242,15 +233,15 @@ function DashcamPageContent() {
               </button>
             </div>
         </div>
-      </header>
+      </PageCommandBar>
 
       {/* ─── Body ─────────────────────────────────────────────────────────── */}
       <div className="flex-1 overflow-hidden flex">
         {/* ── LEFT: Unit list ──────────────────────────────────────────────── */}
-        <div className="w-[320px] shrink-0 border-r border-border flex flex-col overflow-hidden bg-surface-1">
+        <div className="w-[360px] shrink-0 border-r border-border flex flex-col overflow-hidden bg-surface-1">
 
           {/* Search */}
-          <div className="flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-3">
+          <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-3">
             {searchOpen ? (
               <div className="relative flex min-w-0 flex-1 items-center gap-1">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
@@ -331,11 +322,12 @@ function DashcamPageContent() {
                       key={unit.vehicle.id}
                       onClick={() => handleSelectUnit(unit.vehicle.id)}
                       className={
-                        "w-full rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand " +
+                        "v2-selectable-row w-full rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand " +
                         (isSelected
                           ? "bg-brand/10 border-brand"
                           : "bg-surface-2 border-border hover:bg-surface-3 hover:border-border-strong")
                       }
+                      data-selected={isSelected}
                       aria-pressed={isSelected}
                       aria-label={"Pilih unit " + unit.vehicle.plate_number}
                     >
@@ -454,20 +446,28 @@ function DashcamPageContent() {
 
       {/* ─── Fullscreen Overlay ─────────────────────────────────────────── */}
       {fullscreenFeed && selectedUnit && (
-        <div
+        <motion.div
           className="fixed inset-0 z-50 bg-black flex items-center justify-center"
           role="dialog"
           aria-modal="true"
           aria-label={"Fullscreen " + fullscreenFeed + " - " + selectedUnit.vehicle.plate_number}
+          initial={reducedMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.16 }}
         >
-          <div className="relative w-full h-full max-w-7xl max-h-screen">
+          <motion.div
+            className="relative w-full h-full max-w-7xl max-h-screen"
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.985 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          >
             <CameraFeed
               camera={fullscreenFeed}
               unit={selectedUnit}
               isMain={true}
               onFullscreen={() => setFullscreenFeed(null)}
             />
-          </div>
+          </motion.div>
           {/* Close button */}
           <button
             onClick={() => setFullscreenFeed(null)}
@@ -477,7 +477,7 @@ function DashcamPageContent() {
           >
             <Minimize2 className="w-5 h-5" />
           </button>
-        </div>
+        </motion.div>
       )}
     </div>
   );

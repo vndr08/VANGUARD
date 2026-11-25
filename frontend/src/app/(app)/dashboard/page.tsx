@@ -21,6 +21,7 @@ import { OPERATIONS_DATASET } from "@/lib/operations-data";
 import { toOperationalMapVehicle } from "@/lib/operations-map";
 import { selectOperationsPulse } from "@/lib/operations-selectors";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { PageMetric } from "@/components/ui/PageChrome";
 
 const LiveFleetMap = dynamic(
   () => import("@/components/map/MapView"),
@@ -115,24 +116,19 @@ function FleetSummaryStrip({ fleet }: { fleet: FleetStateSummary }) {
   return (
     <section
       aria-label="Ringkasan kondisi armada"
-      className="grid grid-cols-5 border-y border-border"
+      className="grid h-10 grid-cols-5 border-y border-border"
       style={{ background: "var(--surface-1)" }}
     >
       {FLEET_STRIP.map(({ key, label, color }, index) => (
         <div
           key={key}
-          className={`group flex min-w-0 items-center justify-between gap-2 px-4 py-4 transition-colors ${index > 0 ? "border-l" : ""}`}
+          className={`group flex min-w-0 items-center justify-between gap-2 transition-colors ${index > 0 ? "border-l" : ""}`}
           style={{ borderColor: "var(--line)" }}
         >
-          <div className="flex flex-col">
-            <span className="label">{label}</span>
-            <span className="mt-1 font-mono text-2xl font-bold tabular-nums" style={{ color: "var(--ink)" }}>
-              <AnimatedNumber value={fleet[key]} />
-            </span>
-          </div>
+          <PageMetric label={label} value={<AnimatedNumber value={fleet[key]} />} />
           {color && (
             <span
-              className="h-3 w-3 rounded-full opacity-60 group-hover:opacity-100 transition-opacity"
+              className="mr-3 h-1.5 w-1.5 rounded-full opacity-70 transition-opacity group-hover:opacity-100"
               style={{ background: color }}
               aria-hidden="true"
             />
@@ -191,12 +187,12 @@ function AttentionList({ nowMs, vehicles }: { nowMs: number | null; vehicles: ty
 
   return (
     <section className="flex h-full min-h-0 flex-col" aria-labelledby="attention-title">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b px-5" style={{ borderColor: "var(--line)" }}>
-        <div>
-          <h2 id="attention-title" className="text-base font-semibold" style={{ color: "var(--ink)" }}>
+      <header className="flex h-10 shrink-0 items-center justify-between border-b px-3" style={{ borderColor: "var(--line)" }}>
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 id="attention-title" className="sign text-[13px] font-semibold uppercase tracking-[0.06em]" style={{ color: "var(--ink)" }}>
             Perlu perhatian
           </h2>
-          <p className="text-xs" style={{ color: "var(--muted)" }}>Prioritas data saat ini</p>
+          <p className="truncate text-[11px]" style={{ color: "var(--muted)" }}>Prioritas data saat ini</p>
         </div>
         {rows && (
           <span className="flex h-6 items-center rounded-full px-2.5 font-mono text-xs font-medium" style={{ background: "var(--surface-2)", color: "var(--muted)" }}>
@@ -525,17 +521,17 @@ export default function DashboardPage() {
 
   return (
     <div
-      className="mx-auto w-full max-w-[1600px] space-y-4 p-4 sm:p-6"
+      className="w-full space-y-4 p-4 sm:p-5"
       data-dashboard-command-overview
     >
       <FleetSummaryStrip fleet={fleet} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
         <section className="v2-frame min-w-0 overflow-hidden border border-border bg-surface-1" aria-labelledby="live-map-title">
-          <header className="flex h-14 items-center justify-between border-b border-border px-5">
-            <div>
-              <h2 id="live-map-title" className="text-base font-semibold text-foreground">Armada langsung</h2>
-              <p className="text-xs text-muted">Posisi terkini · cakupan Jawa</p>
+          <header className="flex h-10 items-center justify-between border-b border-border px-3">
+            <div className="flex min-w-0 items-baseline gap-2">
+              <h2 id="live-map-title" className="sign text-[13px] font-semibold uppercase tracking-[0.06em] text-foreground">Armada langsung</h2>
+              <p className="truncate text-[11px] text-muted">Posisi terkini · cakupan Jawa</p>
             </div>
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-2 font-mono text-xs text-muted">

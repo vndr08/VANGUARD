@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/Table";
 import { Button } from "@/components/ui/Button";
 import { Card, EmptyState } from "@/components/ui/Card";
+import { PageCommandBar, PageCommandTitle, PageMetric } from "@/components/ui/PageChrome";
 import { downloadCsv } from "@/lib/csv";
 
 /* ─── Types ─────────────────────────────────────────────────────────────────── */
@@ -38,7 +39,6 @@ type FilterType = "all" | "truck" | "van" | "pickup" | "trailer";
 function toBadgeStatus(s: VehicleStatus): "driving" | "idle" | "stop" | "offline" {
   return s === "stopped" ? "stop" : (s as "driving" | "idle" | "offline");
 }
-
 function formatVehicleType(type: FilterType): string {
   const labels: Record<FilterType, string> = {
     all: "Semua tipe",
@@ -170,18 +170,92 @@ export default function VehiclesPage() {
   return (
     <div className="flex h-[calc(100dvh-3.625rem)] max-h-[calc(100dvh-3.625rem)] min-h-0 flex-col overflow-hidden">
       {/* ─── Compact fleet summary ─────────────────────────────────────────── */}
-      <header className="flex h-12 shrink-0 items-center gap-4 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        <div className="flex shrink-0 items-baseline gap-2">
-          <h1 className="text-sm font-semibold text-foreground">Kendaraan</h1>
-          <span className="font-mono text-xs tabular-nums text-muted">{counts.total} unit</span>
-        </div>
+      <PageCommandBar>
+        <PageCommandTitle title="Kendaraan" meta={`${counts.total} unit`} />
         <div className="flex shrink-0 items-center divide-x divide-border text-xs">
-          <SummaryItem label="Total" value={counts.total} />
-          <SummaryItem label="Aktif" value={counts.aktif} color="var(--st-driving)" />
-          <SummaryItem label="Berhenti" value={counts.maintenance} color="var(--st-stop)" />
-          <SummaryItem label="Offline" value={counts.offline} color="var(--st-offline)" />
+          <PageMetric label="Total" value={counts.total} />
+          <PageMetric label="Aktif" value={counts.aktif} color="var(--st-driving)" />
+          <PageMetric label="Berhenti" value={counts.maintenance} color="var(--st-stop)" />
+          <PageMetric label="Offline" value={counts.offline} color="var(--st-offline)" />
         </div>
-        <div className="ml-auto flex shrink-0 items-center">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {searchOpen ? (
+            <div className="relative flex w-72 shrink-0 items-center gap-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setSearch("");
+                    setSearchOpen(false);
+                  }
+                }}
+                placeholder="Cari kendaraan..."
+                className="h-7 min-w-0 flex-1 border border-border bg-surface-1 pl-8 pr-2 text-[11px] text-foreground placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                aria-label="Cari kendaraan"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setSearchOpen(false);
+                }}
+                className="flex h-7 w-7 shrink-0 items-center justify-center border border-border text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+                aria-label="Tutup pencarian"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="flex h-7 w-7 shrink-0 items-center justify-center border border-border text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+              aria-label="Cari kendaraan"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <label className="flex h-7 shrink-0 items-center gap-1.5 text-[11px] text-muted">
+            <span>Status</span>
+            <select
+              value={filterStatus}
+              onChange={(event) => setFilterStatus(event.target.value as FilterStatus)}
+              className="h-7 min-w-[142px] border border-border bg-surface-1 px-2 text-[11px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+              aria-label="Filter status kendaraan"
+            >
+              <option value="all">Semua ({counts.total})</option>
+              <option value="driving">Berkendara ({vehicles.filter((vehicle) => vehicle.status === "driving").length})</option>
+              <option value="idle">Diam ({vehicles.filter((vehicle) => vehicle.status === "idle").length})</option>
+              <option value="stopped">Berhenti ({counts.maintenance})</option>
+              <option value="offline">Offline ({counts.offline})</option>
+            </select>
+          </label>
+          <select
+            value={filterType}
+            onChange={(event) => setFilterType(event.target.value as FilterType)}
+            className="h-7 shrink-0 border border-border bg-surface-1 px-2 text-[11px] text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+            aria-label="Filter tipe kendaraan"
+          >
+            <option value="all">Semua tipe</option>
+            <option value="truck">Truck</option>
+            <option value="van">Van</option>
+            <option value="pickup">Pickup</option>
+            <option value="trailer">Trailer</option>
+          </select>
+          {isFiltered && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="flex h-7 shrink-0 items-center gap-1 border border-border px-2 text-[11px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+            >
+              <X className="h-3 w-3" />
+              Reset
+            </button>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -192,98 +266,7 @@ export default function VehiclesPage() {
             Export
           </Button>
         </div>
-      </header>
-
-      {/* ─── Compact toolbar ───────────────────────────────────────────────── */}
-      <div className="flex h-11 shrink-0 min-w-0 items-center gap-2 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        {searchOpen ? (
-          <div className="relative flex w-80 shrink-0 items-center gap-2">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  setSearch("");
-                  setSearchOpen(false);
-                }
-              }}
-              placeholder="Cari plat, brand, model, atau pengemudi..."
-              className="h-8 min-w-0 flex-1 border border-border bg-surface-1 pl-8 pr-3 text-xs text-foreground placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-              aria-label="Cari kendaraan"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("");
-                setSearchOpen(false);
-              }}
-              className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
-              aria-label="Tutup pencarian"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
-            aria-label="Cari kendaraan"
-          >
-            <Search className="h-4 w-4" />
-          </button>
-        )}
-
-        <div className="flex shrink-0 items-center gap-1">
-          {!searchOpen && <span className="mr-1 text-[10px] font-semibold uppercase tracking-widest text-muted">Status</span>}
-            {([
-              { key: "all", label: "Semua" },
-              { key: "driving", label: "Berkendara" },
-              { key: "idle", label: "Diam" },
-              { key: "stopped", label: "Berhenti" },
-              { key: "offline", label: "Offline" },
-            ] as { key: FilterStatus; label: string }[]).map((f) => (
-              <button
-                key={f.key}
-                onClick={() => setFilterStatus(f.key)}
-                className={`h-7 shrink-0 border border-border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand
-                  ${filterStatus === f.key
-                    ? "bg-brand text-slate-950"
-                    : "text-muted hover:bg-surface-2 hover:text-foreground"}`}
-                aria-pressed={filterStatus === f.key}
-              >
-                {f.label}
-              </button>
-            ))}
-
-        </div>
-
-        <select
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value as FilterType)}
-            className="h-7 shrink-0 border border-border bg-surface-1 px-2 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-brand"
-          >
-            <option value="all">Semua Tipe</option>
-            <option value="truck">Truck</option>
-            <option value="van">Van</option>
-            <option value="pickup">Pickup</option>
-            <option value="trailer">Trailer</option>
-        </select>
-
-        {isFiltered && (
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="flex h-7 shrink-0 items-center gap-1 border border-border px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
-          >
-            <X className="h-3 w-3" />
-            Reset
-          </button>
-        )}
-      </div>
+      </PageCommandBar>
 
       {/* ─── Table ─────────────────────────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto px-4 py-3">
@@ -406,21 +389,6 @@ export default function VehiclesPage() {
         )}
       </div>
 
-    </div>
-  );
-}
-
-function SummaryItem({ label, value, color = "var(--text)" }: {
-  label: string;
-  value: number;
-  color?: string;
-}) {
-  return (
-    <div className="flex items-center gap-1.5 px-3">
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted">{label}</span>
-      <span className="font-mono text-sm font-bold tabular-nums" style={{ color }}>
-        {value}
-      </span>
     </div>
   );
 }

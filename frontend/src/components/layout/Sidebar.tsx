@@ -11,6 +11,7 @@ import {
   Truck,
   Users,
   History,
+  Route,
   ShieldAlert,
   BarChart3,
   Camera,
@@ -43,7 +44,8 @@ const NAV_GROUPS = [
   {
     label: "OPERASIONAL",
     items: [
-      { name: "Task Monitor", href: "/tasks", icon: ClipboardList },
+      { name: "Tugas", href: "/tasks", icon: ClipboardList },
+      { name: "Perjalanan", href: "/shipments", icon: Route },
       { name: "Vehicle", href: "/vehicles", icon: Truck },
       { name: "Driver", href: "/drivers", icon: Users },
       { name: "Trip History", href: "/history", icon: History },
@@ -97,29 +99,29 @@ export default function Sidebar({
       aria-label="Main navigation"
     >
       {/* ── Header: logo + collapse toggle ────────────────────── */}
-      <div className="flex h-12 shrink-0 items-center overflow-hidden border-b border-border" style={{ background: "var(--header-ink)" }}>
+      <div className="flex h-11 shrink-0 items-center overflow-hidden border-b border-border" style={{ background: "var(--header-ink)" }}>
         <Link
           href="/dashboard"
           className={`flex h-full items-center overflow-hidden ${
             collapsed
               ? "w-10 shrink-0 justify-center px-1"
-              : "flex-1 gap-3 px-3"
+              : "flex-1 gap-2.5 px-3"
           }`}
           aria-label="VANGUARD Home"
         >
           {/* Signal logo mark */}
           <div
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm"
             style={{
               background: "var(--signal)",
               clipPath: "polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%)",
             }}
           >
-            <Radio className="h-4 w-4" style={{ color: "var(--signal-ink)" }} strokeWidth={2.5} />
+            <Radio className="h-3.5 w-3.5" style={{ color: "var(--signal-ink)" }} strokeWidth={2.5} />
           </div>
           {!collapsed && (
               <motion.div animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.14 }} className="overflow-hidden">
-                <p className="sign text-sm font-bold tracking-wider text-[#EDF0E9] leading-none">
+                <p className="sign text-[13px] font-bold tracking-wider text-[#EDF0E9] leading-none">
                   VANGUARD
                 </p>
                 <p className="mt-0.5 text-[9px] font-medium text-[#9AA69E] leading-none">
@@ -131,7 +133,7 @@ export default function Sidebar({
 
         <button
           onClick={onToggle}
-          className={`flex h-12 shrink-0 items-center justify-center text-[#9AA69E] transition-colors hover:bg-white/5 hover:text-[#EDF0E9] focus-visible:outline-2 focus-visible:outline-brand ${
+          className={`flex h-11 shrink-0 items-center justify-center text-[#9AA69E] transition-colors hover:bg-white/5 hover:text-[#EDF0E9] focus-visible:outline-2 focus-visible:outline-brand ${
             collapsed ? "w-6" : "w-10"
           }`}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -146,11 +148,11 @@ export default function Sidebar({
       </div>
 
       {/* ── Navigation groups ────────────────────────────────── */}
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-2">
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-1.5">
         {NAV_GROUPS.map((group) => (
-          <div key={group.label} className={collapsed ? "py-1" : "pb-2 pt-1"}>
+          <div key={group.label} className={collapsed ? "py-0.5" : "pb-1.5 pt-1"}>
             {!collapsed && (
-              <p className="px-4 pb-1 pt-1 text-[10px] font-medium text-faint">
+              <p className="px-3 pb-0.5 pt-1 text-[9px] font-medium text-faint">
                 {group.label.charAt(0) + group.label.slice(1).toLowerCase()}
               </p>
             )}
@@ -174,14 +176,14 @@ export default function Sidebar({
 
       {/* ── Footer ────────────────────────────────────────────── */}
       <div className="shrink-0 border-t border-border" style={{ background: "var(--header-ink)" }}>
-        <div className={`flex h-9 items-center text-[#9AA69E] ${collapsed ? "justify-center" : "justify-between px-4"}`} title={`${fleetTotal} unit dipantau`}>
-          {!collapsed && <span className="text-xs">Armada dipantau</span>}
-          <span className="font-mono text-xs tabular-nums text-[#EDF0E9]">{fleetTotal}</span>
+        <div className={`flex h-8 items-center text-[#9AA69E] ${collapsed ? "justify-center" : "justify-between px-3"}`} title={`${fleetTotal} unit dipantau`}>
+          {!collapsed && <span className="text-[11px]">Armada dipantau</span>}
+          <span className="font-mono text-[11px] tabular-nums text-[#EDF0E9]">{fleetTotal}</span>
         </div>
 
         <button
           onClick={toggleTheme}
-          className={`flex h-10 w-full items-center border-t border-border text-[#9AA69E] transition-colors hover:bg-white/5 hover:text-[#EDF0E9] focus-visible:outline-2 focus-visible:outline-brand ${collapsed ? "justify-center" : "gap-3 px-4"}`}
+          className={`flex h-9 w-full items-center border-t border-border text-[#9AA69E] transition-colors hover:bg-white/5 hover:text-[#EDF0E9] focus-visible:outline-2 focus-visible:outline-brand ${collapsed ? "justify-center" : "gap-2.5 px-3"}`}
           aria-label={theme === "dark" ? "Switch to light mode" : "Switch to Mode Gelap"}
         >
           <div className="flex h-5 w-5 shrink-0 items-center justify-center">
@@ -212,14 +214,14 @@ function NavItem({ item, isActive, collapsed }: NavItemProps) {
     return (
       <Link
         href={item.href}
-        className="group relative flex h-10 w-full items-center justify-center transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand"
+        className={`v2-nav-item group relative flex h-9 w-full items-center justify-center transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand ${isActive ? "active bg-brand-soft" : ""}`}
         title={item.name}
         aria-label={item.name}
         aria-current={isActive ? "page" : undefined}
       >
         {isActive && <motion.span layoutId="sidebar-active" className="absolute inset-y-2 left-0 w-0.5 bg-brand" transition={{ duration: 0.18 }} />}
         <Icon
-          className="h-[18px] w-[18px] shrink-0 transition-colors"
+          className="h-4 w-4 shrink-0 transition-colors"
           style={{
             color: isActive ? "var(--brand)" : "var(--text-muted)",
           }}
@@ -231,20 +233,20 @@ function NavItem({ item, isActive, collapsed }: NavItemProps) {
   return (
     <Link
       href={item.href}
-      className={`v2-nav-item group relative flex h-9 items-center gap-3 px-3 transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand ${isActive ? "active bg-brand-soft" : ""}`}
+      className={`v2-nav-item group relative flex h-8 items-center gap-2.5 px-2.5 transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand ${isActive ? "active bg-brand-soft" : ""}`}
       aria-current={isActive ? "page" : undefined}
     >
       {isActive && <motion.span layoutId="sidebar-active" className="absolute inset-y-2 left-0 w-0.5 bg-brand" transition={{ duration: 0.18 }} />}
 
       <Icon
-        className="h-[18px] w-[18px] shrink-0 transition-colors"
+        className="h-4 w-4 shrink-0 transition-colors"
         style={{
           color: isActive ? "var(--brand)" : "var(--text-muted)",
         }}
       />
 
       <span
-        className="flex-1 text-sm font-medium truncate transition-colors"
+        className="flex-1 truncate text-[13px] font-medium transition-colors"
         style={{
           color: isActive ? "var(--text)" : "var(--text-muted)",
         }}

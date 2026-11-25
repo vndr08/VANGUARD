@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 from .database import async_session, init_db
 from .config import settings
-from .routers import dashboard, telemetry, vehicles, ws
+from .routers import dashboard, geofences, operations, telemetry, vehicles, ws
 
 logging.basicConfig(
     level=logging.INFO,
@@ -18,6 +18,7 @@ logging.basicConfig(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.validate_runtime_requirements()
     await init_db()
     yield
 
@@ -39,6 +40,8 @@ app.add_middleware(
 app.include_router(vehicles.router, prefix="/api/vehicles", tags=["vehicles"])
 app.include_router(telemetry.router, prefix="/api/telemetry", tags=["telemetry"])
 app.include_router(dashboard.router, prefix="/api/dashboard", tags=["dashboard"])
+app.include_router(geofences.router, prefix="/api/geofences", tags=["geofences"])
+app.include_router(operations.router, prefix="/api/operations", tags=["operations"])
 app.include_router(ws.router, prefix="/ws", tags=["websocket"])
 
 

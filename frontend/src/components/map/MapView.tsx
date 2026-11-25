@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from "react";
 import maplibregl, { Map as MLMap, Marker } from "maplibre-gl";
-import type { Feature, Polygon } from "geojson";
+import type { Feature, LineString, Polygon } from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { motion } from "motion/react";
 import {
@@ -11,17 +11,16 @@ import {
   DEFAULT_LAYER_VISIBILITY,
   STATUS_COLORS,
   LngLat,
-  GRAPHITE_DARK_STYLE,
+  OPERATIONAL_MAP_STYLE,
   BASEMAP_STYLES,
   InterpolatedVehicle,
 } from "./types";
 import {
   useMapInterpolation,
   useLayerVisibility,
-  useMapTheme,
 } from "@/hooks/useMapHooks";
 import { toLngLat, toLngLatArray, isValidLngLat, buildFitBounds } from "@/lib/geo";
-import { GEOFENCE_ZONES } from "@/lib/safety-data";
+import { GEOFENCE_ZONES, type GeofenceZone } from "@/lib/safety-data";
 
 /* ─── Props ──────────────────────────────────────────────────────────────── */
 export interface MapViewProps {
@@ -43,97 +42,14 @@ export interface MapViewProps {
   mapLayer?: "basemap" | "satellite" | "traffic";
   /** Compact marker treatment for overview surfaces. Existing map behavior is the default. */
   overviewMode?: boolean;
-}
-
-/* ─── Graphite color overrides (applied after style loads) ───────────────── */
-
-/**
- * Apply graphite palette overrides to Carto dark-matter-gl-style layers.
- * Uses map.setPaintProperty / setLayoutProperty after "idle" so we don't
- * depend on inline style JSON expressions (the root cause of the v3 parse crash).
- *
- * Graphite palette (DESIGN.md §7):
- *   water       #0E141B   (was #101521)
- *   land        #0B0E11   (was #0B0E11)
- *   roads       #1C2128   (was #2D3440)
- *   major roads #242B33   (was #3B4654)
- *   labels      #5E6773   (was #8B9AAD)
- */
-function applyGraphiteOverrides(map: MLMap) {
-  // Background / land
-  const bgLayers = ["land", "landcover", "earth"];
-  bgLayers.forEach((id) => {
-    if (map.getLayer(id)) {
-      try { map.setPaintProperty(id, "background-color", "#0B0E11"); } catch { /* noop */ }
-    }
-  });
-
-  // Water
-  const waterLayers = ["water", "waterway"];
-  waterLayers.forEach((id) => {
-    if (map.getLayer(id)) {
-      try { map.setPaintProperty(id, "fill-color", "#0E141B"); } catch { /* noop */ }
-    }
-  });
-
-  // Roads — apply to all road layers; skip if missing
-  const roadLayers = [
-    "road",
-    "road-trunk",
-    "road-primary",
-    "road-secondary-tertiary",
-    "road-street",
-    "road-path",
-    "tunnel",
-    "bridge",
-  ];
-  roadLayers.forEach((id) => {
-    if (map.getLayer(id)) {
-      try {
-        map.setPaintProperty(id, "line-color", "#1C2128");
-      } catch { /* noop */ }
-    }
-  });
-
-  // Major roads — thicker, slightly lighter
-  const majorLayers = [
-    "road-motorway",
-    "road-trunk",
-    "road-primary",
-    "road-motorway-link",
-    "road-trunk-link",
-    "road-primary-link",
-  ];
-  majorLayers.forEach((id) => {
-    if (map.getLayer(id)) {
-      try {
-        map.setPaintProperty(id, "line-color", "#242B33");
-        map.setPaintProperty(id, "line-width", 3);
-      } catch { /* noop */ }
-    }
-  });
-
-  // Labels — desaturate + darken
-  const labelLayers = [
-    "place-label",
-    "place-label-other",
-    "place-label-city",
-    "road-label",
-    "road-label-small",
-    "road-label-medium",
-    "road-label-large",
-    "poi-label",
-    "waterway-label",
-  ];
-  labelLayers.forEach((id) => {
-    if (map.getLayer(id)) {
-      try {
-        map.setPaintProperty(id, "text-color", "#5E6773");
-        map.setPaintProperty(id, "text-halo-color", "#0B0E11");
-        map.setPaintProperty(id, "text-halo-width", 1);
-      } catch { /* noop */ }
-    }
-  });
+  /** Optional geozone projection. Defaults to the shared safety dataset. */
+  geofenceZones?: GeofenceZone[];
+  /** Enables coordinate picking without changing map behavior elsewhere. */
+  onMapClick?: (point: { lat: number; lng: number }) => void;
+  /** Temporary circle shown while an operator defines a geozone. */
+  draftGeofence?: Pick<GeofenceZone, "lat" | "lng" | "radius" | "color"> | null;
+  /** Optional From-To connection used by the geozone route editor. */
+  geofenceRoute?: { origin: { lat: number; lng: number }; destination: { lat: number; lng: number } } | null;
 }
 
 function circleCoordinates(latitude: number, longitude: number, radiusMeters: number): number[][] {
@@ -169,6 +85,10 @@ const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView({
   visibility,
   mapLayer = "basemap",
   overviewMode = false,
+  geofenceZones = GEOFENCE_ZONES,
+  onMapClick,
+  draftGeofence = null,
+  geofenceRoute = null,
 }: MapViewProps, _forwardedRef) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -193,7 +113,6 @@ const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView({
   // visibility is optionally passed from parent (TrackingMap), or from local default
   const { visibility: localVis } = useLayerVisibility(DEFAULT_LAYER_VISIBILITY);
   const effectiveVisibility = visibility ?? localVis;
-  const isDark = useMapTheme();
 
   // Expose fitAll() via ref for parent components (e.g. Locate "Pusatkan semua unit")
   const fitAll = useCallback(() => {
@@ -251,7 +170,7 @@ const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView({
     try {
       const map = new MLMap({
         container: containerRef.current,
-        style: GRAPHITE_DARK_STYLE, // string URL — Carto dark-matter-gl-style v3-compatible
+        style: OPERATIONAL_MAP_STYLE,
         center,
         zoom,
         pitch,
@@ -271,9 +190,6 @@ const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView({
         if (readyTimeout) { clearTimeout(readyTimeout); readyTimeout = null; }
         setIsReady(true);
         onMapReady?.({ fitAll });
-        map.once("idle", () => {
-          if (mapInstanceIdRef.current === currentInstanceId) applyGraphiteOverrides(map);
-        });
       });
       map.on("error", (e) => {
         console.error("[MapView] MapLibre error:", e.error?.message);
@@ -337,6 +253,20 @@ const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView({
       setMapError(String(err));
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!isReady || !mapRef.current || !onMapClick) return;
+    const map = mapRef.current;
+    const handleClick = (event: maplibregl.MapMouseEvent) => {
+      onMapClick({ lat: event.lngLat.lat, lng: event.lngLat.lng });
+    };
+    map.getCanvas().style.cursor = "crosshair";
+    map.on("click", handleClick);
+    return () => {
+      map.off("click", handleClick);
+      map.getCanvas().style.cursor = "";
+    };
+  }, [isReady, onMapClick]);
 
   /* ── Update markers ─────────────────────────────────────────── */
   useEffect(() => {
@@ -751,10 +681,6 @@ const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView({
     zoneSources.current.clear();
 
     const onStyleLoad = () => {
-      if (mapLayer === "basemap") {
-        applyGraphiteOverrides(map);
-      }
-
       // Perubahan false → true menjalankan ulang efek route,
       // geofence, marker, dan cluster pada style yang baru.
       setIsReady(true);
@@ -1004,7 +930,7 @@ const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView({
 
     if (!effectiveVisibility.geofence) return;
 
-    const geofenceFeatures: Feature<Polygon>[] = GEOFENCE_ZONES
+    const geofenceFeatures: Feature<Polygon>[] = geofenceZones
       .filter((zone) => zone.status === "active")
       .map((zone) => ({
         type: "Feature",
@@ -1014,6 +940,17 @@ const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView({
           coordinates: [circleCoordinates(zone.lat, zone.lng, zone.radius)],
         },
       }));
+
+    if (draftGeofence) {
+      geofenceFeatures.push({
+        type: "Feature",
+        properties: { id: "draft-geofence", name: "Zona baru", color: draftGeofence.color },
+        geometry: {
+          type: "Polygon",
+          coordinates: [circleCoordinates(draftGeofence.lat, draftGeofence.lng, draftGeofence.radius)],
+        },
+      });
+    }
 
     const sourceId = "geofence-source";
     map.addSource(sourceId, {
@@ -1054,7 +991,31 @@ const MapView = forwardRef<MapViewRef, MapViewProps>(function MapView({
       },
     } as maplibregl.SymbolLayerSpecification);
     zoneLayerIds.current.add("geofence-label");
-  }, [isReady, effectiveVisibility]);
+
+    if (geofenceRoute) {
+      const routeSourceId = "geofence-route-source";
+      const routeFeature: Feature<LineString> = {
+        type: "Feature",
+        properties: {},
+        geometry: {
+          type: "LineString",
+          coordinates: [
+            [geofenceRoute.origin.lng, geofenceRoute.origin.lat],
+            [geofenceRoute.destination.lng, geofenceRoute.destination.lat],
+          ],
+        },
+      };
+      map.addSource(routeSourceId, { type: "geojson", data: routeFeature });
+      zoneSources.current.add(routeSourceId);
+      map.addLayer({
+        id: "geofence-route-line",
+        type: "line",
+        source: routeSourceId,
+        paint: { "line-color": "#FFC400", "line-width": 2.5, "line-dasharray": [2, 1.5] },
+      } as maplibregl.LineLayerSpecification);
+      zoneLayerIds.current.add("geofence-route-line");
+    }
+  }, [isReady, effectiveVisibility, geofenceZones, draftGeofence, geofenceRoute]);
 
   return (
     <div className={`relative w-full h-full ${className}`}>

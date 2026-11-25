@@ -3,7 +3,7 @@
 import { useEffect, useRef, useMemo, useState } from "react";
 import maplibregl, { Map as MLMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { GRAPHITE_DARK_STYLE } from "./types";
+import { OPERATIONAL_MAP_STYLE } from "./types";
 import { toLngLat, toLngLatArray, isValidLngLat, buildFitBounds } from "@/lib/geo";
 
 /* ─── TaskRouteMap ──────────────────────────────────────────────────────── */
@@ -58,7 +58,7 @@ export default function TaskRouteMap({ task }: TaskRouteMapProps) {
 
     const map = new MLMap({
       container: containerRef.current,
-      style: GRAPHITE_DARK_STYLE,
+      style: OPERATIONAL_MAP_STYLE,
       center: defaultCenter,
       zoom: 10,
       maxZoom: 18,
@@ -93,9 +93,9 @@ export default function TaskRouteMap({ task }: TaskRouteMapProps) {
           type: "line",
           source: "planned-route",
           paint: {
-            "line-color": "#5E6773",
-            "line-width": 3,
-            "line-opacity": 0.7,
+            "line-color": "#475569",
+            "line-width": 4,
+            "line-opacity": 0.85,
             "line-dasharray": [4, 4],
           },
         });
@@ -122,8 +122,8 @@ export default function TaskRouteMap({ task }: TaskRouteMapProps) {
           source: "actual-route",
           paint: {
             "line-color": "#10B981",
-            "line-width": 4,
-            "line-opacity": 0.9,
+            "line-width": 5,
+            "line-opacity": 0.95,
           },
         });
       }
@@ -195,10 +195,10 @@ export default function TaskRouteMap({ task }: TaskRouteMapProps) {
 
       {/* Route legend */}
       {isReady && (
-        <div className="absolute bottom-4 left-4 z-dock">
-          <div className="glass rounded-lg border border-border px-3 py-2 space-y-1.5">
-            <LegendRow color="#10B981" label="Traveled Route" />
-            <LegendRow color="#5E6773" label="Planned Route" dashed />
+        <div className="absolute bottom-3 left-3 z-dock">
+          <div className="border border-border bg-surface-1/95 px-3 py-2 shadow-sm">
+            <LegendRow color="#10B981" label="Rute ditempuh" />
+            <LegendRow color="#475569" label="Rute rencana" dashed />
           </div>
         </div>
       )}

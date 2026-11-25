@@ -8,7 +8,7 @@ export function createFleetVehicles(
     new Date(referenceTimeMs - minutesAgo * 60_000).toISOString();
 
   const vehicles: Vehicle[] = [
-  { id: 1, plate_number: "B 1234 KJT", vehicle_type: "truck", brand: "Hino", model: "Ranger FL 235 JW", year: 2022, status: "driving", speed: 67.2, latitude: -6.2088, longitude: 106.8456, heading: 45, engine_on: true, fuel_level: 72.5, odometer: 145230, last_update: lastUpdate(), driver_name: "Ahmad Sudirman" },
+  { id: 1, plate_number: "B 1234 KJT", vehicle_type: "truck", brand: "Hino", model: "Ranger FL 235 JW", year: 2022, status: "driving", speed: 67.2, latitude: -6.2088, longitude: 106.8456, heading: 45, engine_on: true, fuel_level: 72.5, odometer: 145230, last_update: lastUpdate(), driver_name: "Ivander", telemetry_source: "simulated" },
   { id: 2, plate_number: "B 5678 TGP", vehicle_type: "truck", brand: "Mitsubishi", model: "Colt Diesel FE 74 HD", year: 2021, status: "driving", speed: 82.1, latitude: -6.3020, longitude: 107.1514, heading: 120, engine_on: true, fuel_level: 58.3, odometer: 203100, last_update: lastUpdate(), driver_name: "Budi Santoso" },
   { id: 3, plate_number: "B 9012 XYZ", vehicle_type: "truck", brand: "Isuzu", model: "Giga FVZ 34 P", year: 2023, status: "stopped", speed: 0, latitude: -6.9175, longitude: 107.6191, heading: 200, engine_on: false, fuel_level: 45.0, odometer: 89450, last_update: lastUpdate(), driver_name: "Cahyo Wibowo" },
   { id: 4, plate_number: "L 3456 ABC", vehicle_type: "truck", brand: "UD Trucks", model: "Quester CDE 280", year: 2022, status: "driving", speed: 55.8, latitude: -6.9666, longitude: 110.4196, heading: 310, engine_on: true, fuel_level: 81.2, odometer: 167800, last_update: lastUpdate(), driver_name: "Dedi Kurniawan" },

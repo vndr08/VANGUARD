@@ -4,6 +4,7 @@ export type ZoneShape = "circle" | "polygon";
 
 export interface GeofenceZone {
   id: string;
+  operationsGeofenceId?: number;
   name: string;
   type: ZoneType;
   shape: ZoneShape;

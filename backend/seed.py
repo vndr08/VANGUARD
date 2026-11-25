@@ -38,7 +38,7 @@ VEHICLES_DATA = [
 ]
 
 DRIVERS_DATA = [
-    ("Ahmad Sudirman", "081234567890", "SIM-B2-001", "B2"),
+    ("Ivander", "081234567890", "SIM-B2-001", "B2"),
     ("Budi Santoso", "081234567891", "SIM-B2-002", "B2"),
     ("Cahyo Wibowo", "081234567892", "SIM-B2-003", "B2"),
     ("Dedi Kurniawan", "081234567893", "SIM-B2-004", "B2"),

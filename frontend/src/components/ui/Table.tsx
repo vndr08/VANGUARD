@@ -17,11 +17,13 @@ import { cx } from "./utils";
 interface TableContainerProps extends HTMLAttributes<HTMLDivElement> {
   scrollable?: boolean;
   maxHeight?: string;
+  density?: "compact" | "comfortable";
 }
 
 export function TableContainer({
   scrollable = true,
   maxHeight,
+  density = "compact",
   children,
   className,
   ...props
@@ -31,6 +33,9 @@ export function TableContainer({
       className={cx(
         "v2-ledger bg-surface-1 border border-border overflow-hidden",
         scrollable && "overflow-auto",
+        density === "compact"
+          ? "v2-ledger--compact [&_th]:!h-8 [&_th]:!px-3 [&_th]:!py-0 [&_td]:!px-3 [&_td]:!py-1.5 [&_td]:!text-[13px]"
+          : "[&_th]:!h-11 [&_td]:!py-3",
         className
       )}
       style={maxHeight ? { maxHeight } : undefined}

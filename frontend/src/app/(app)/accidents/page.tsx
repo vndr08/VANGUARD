@@ -29,6 +29,7 @@ import {
   TableCell,
 } from "@/components/ui";
 import { EmptyState } from "@/components/ui";
+import { PageCommandBar, PageCommandTitle, PageMetric } from "@/components/ui/PageChrome";
 import { FLEET_VEHICLES } from "@/lib/fleet-data";
 import { toOperationalMapVehicle } from "@/lib/operations-map";
 import { getEvidenceSnapshots } from "@/lib/evidence-data";
@@ -38,6 +39,14 @@ import {
   type SafetyIncident,
 } from "@/lib/safety-data";
 import type { Vehicle } from "@/types";
+import { useAccessControl } from "@/lib/access-control";
+import {
+  applyIncidentWorkflow,
+  INCIDENT_WORKFLOW_EVENT,
+  loadIncidentWorkflow,
+  persistIncidentWorkflow,
+  type IncidentWorkflowState,
+} from "@/lib/incident-workflow";
 
 type Incident = SafetyIncident;
 
@@ -105,15 +114,6 @@ function getStatusVariant(status: Incident["status"]) {
   }
 }
 
-function SummaryItem({ label, value, color }: { label: string; value: number; color?: string }) {
-  return (
-    <div className="flex items-baseline gap-2 px-3 first:pl-0 last:pr-0">
-      <span className="text-[10px] font-semibold uppercase tracking-widest text-muted">{label}</span>
-      <span className="font-mono text-sm font-semibold tabular-nums" style={color ? { color } : undefined}>{value}</span>
-    </div>
-  );
-}
-
 // Status Timeline Component
 interface StatusTimelineProps {
   currentStatus: Incident["status"];
@@ -164,19 +164,44 @@ function StatusTimeline({ currentStatus, createdAt, useReducedMotion }: StatusTi
 
 // Main Page Component
 export default function AccidentsPage() {
-  const incidents = SAFETY_INCIDENTS;
+  const { can, roleMeta } = useAccessControl();
+  const [workflow, setWorkflow] = useState<IncidentWorkflowState>({});
+  const incidents = useMemo(() => applyIncidentWorkflow(SAFETY_INCIDENTS, workflow), [workflow]);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [severityFilter, setSeverityFilter] = useState<Incident["severity"] | "Semua">("Semua");
   const [statusFilter, setStatusFilter] = useState<Incident["status"] | "Semua">("Semua");
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
+  const [resolutionNote, setResolutionNote] = useState("");
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
   }, [searchOpen]);
+
+  useEffect(() => {
+    const sync = () => setWorkflow(loadIncidentWorkflow());
+    sync();
+    window.addEventListener(INCIDENT_WORKFLOW_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(INCIDENT_WORKFLOW_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    const requestedId = Number(new URLSearchParams(window.location.search).get("incident"));
+    if (!Number.isFinite(requestedId) || requestedId <= 0) return;
+    const requested = incidents.find((incident) => incident.id === requestedId);
+    if (requested) {
+      setSelectedIncident(requested);
+      setResolutionNote(workflow[requested.id]?.note ?? "");
+      setIsDrawerOpen(true);
+    }
+  }, [incidents, workflow]);
 
   const vehicleMap = useMemo((): Map<number, Vehicle> => {
     return new Map(FLEET_VEHICLES.map((v: Vehicle) => [v.id, v]));
@@ -212,8 +237,24 @@ export default function AccidentsPage() {
 
   const handleRowClick = useCallback((incident: Incident) => {
     setSelectedIncident(incident);
+    setResolutionNote(workflow[incident.id]?.note ?? "");
     setIsDrawerOpen(true);
-  }, []);
+  }, [workflow]);
+
+  const handleIncidentProgress = useCallback(() => {
+    if (!selectedIncident || !can("incident:manage") || selectedIncident.status === "Selesai") return;
+    const status: Incident["status"] = selectedIncident.status === "Baru" ? "Ditangani" : "Selesai";
+    const record = {
+      incidentId: selectedIncident.id,
+      status,
+      assignee: roleMeta.label,
+      note: resolutionNote.trim(),
+      updatedAt: new Date().toISOString(),
+    };
+    persistIncidentWorkflow(record);
+    setWorkflow((current) => ({ ...current, [selectedIncident.id]: record }));
+    setSelectedIncident((current) => current ? { ...current, status } : current);
+  }, [can, resolutionNote, roleMeta.label, selectedIncident]);
 
   const handleReset = useCallback(() => {
     setSearchQuery("");
@@ -223,43 +264,39 @@ export default function AccidentsPage() {
 
   return (
     <div className="flex h-[calc(100dvh-3.625rem)] max-h-[calc(100dvh-3.625rem)] min-h-0 flex-col overflow-hidden">
-      <header className="flex h-12 shrink-0 items-center gap-4 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        <div className="flex shrink-0 items-baseline gap-2">
-          <h1 className="text-sm font-semibold text-foreground">Kejadian</h1>
-          <span className="font-mono text-xs tabular-nums text-muted">{stats.total} insiden</span>
-        </div>
+      <PageCommandBar>
+        <PageCommandTitle title="Kejadian" meta={`${stats.total} insiden`} />
         <div className="flex shrink-0 items-center divide-x divide-border">
-          <SummaryItem label="Total" value={stats.total} />
-          <SummaryItem label="Bulan ini" value={stats.thisMonth} />
-          <SummaryItem label="Baru" value={stats.unhandled} color="var(--st-offline)" />
-          <SummaryItem label="Selesai" value={stats.completed} color="var(--st-driving)" />
+          <PageMetric label="Total" value={stats.total} />
+          <PageMetric label="Bulan ini" value={stats.thisMonth} />
+          <PageMetric label="Baru" value={stats.unhandled} color="var(--st-offline)" />
+          <PageMetric label="Selesai" value={stats.completed} color="var(--st-driving)" />
         </div>
-      </header>
-
-      <div className="flex h-11 shrink-0 min-w-0 items-center gap-2 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        {searchOpen ? (
-          <div className="relative flex w-80 shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {searchOpen ? (
+          <div className="relative flex w-64 shrink-0 items-center gap-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
-            <input ref={searchInputRef} type="text" placeholder="Cari plat, lokasi, atau pengemudi..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { setSearchQuery(""); setSearchOpen(false); } }} className="h-8 min-w-0 flex-1 border border-border bg-surface-1 pl-8 pr-3 text-xs text-foreground placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" aria-label="Cari insiden" />
-            <button type="button" onClick={() => { setSearchQuery(""); setSearchOpen(false); }} className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Tutup pencarian"><RotateCcw className="h-3.5 w-3.5" /></button>
+            <input ref={searchInputRef} type="text" placeholder="Cari insiden..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { setSearchQuery(""); setSearchOpen(false); } }} className="h-7 min-w-0 flex-1 border border-border bg-surface-1 pl-8 pr-2 text-[11px] text-foreground placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" aria-label="Cari insiden" />
+            <button type="button" onClick={() => { setSearchQuery(""); setSearchOpen(false); }} className="flex h-7 w-7 shrink-0 items-center justify-center border border-border text-muted hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Tutup pencarian"><RotateCcw className="h-3.5 w-3.5" /></button>
           </div>
         ) : (
-          <button type="button" onClick={() => setSearchOpen(true)} className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Cari insiden"><Search className="h-4 w-4" /></button>
+          <button type="button" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 shrink-0 items-center justify-center border border-border text-muted hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Cari insiden"><Search className="h-3.5 w-3.5" /></button>
         )}
-        <div className="flex shrink-0 items-center gap-1">
-          {!searchOpen && <span className="mr-1 text-[10px] font-semibold uppercase tracking-widest text-muted">Tingkat</span>}
-          <select value={severityFilter} onChange={(e) => setSeverityFilter(e.target.value as Incident["severity"] | "Semua")} className="h-7 border border-border bg-surface-1 px-2 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Filter tingkat insiden">
+        <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
+          <span>Tingkat</span>
+          <select value={severityFilter} onChange={(e) => setSeverityFilter(e.target.value as Incident["severity"] | "Semua")} className="h-7 border border-border bg-surface-1 px-2 text-[11px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Filter tingkat insiden">
             <option value="Semua">Semua</option><option value="Ringan">Ringan</option><option value="Sedang">Sedang</option><option value="Berat">Berat</option>
           </select>
-        </div>
-        <div className="flex shrink-0 items-center gap-1 border-l border-border pl-2">
-          <span className="mr-1 text-[10px] font-semibold uppercase tracking-widest text-muted">Status</span>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as Incident["status"] | "Semua")} className="h-7 border border-border bg-surface-1 px-2 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Filter status insiden">
+        </label>
+        <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
+          <span>Status</span>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as Incident["status"] | "Semua")} className="h-7 border border-border bg-surface-1 px-2 text-[11px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Filter status insiden">
             <option value="Semua">Semua</option><option value="Baru">Baru</option><option value="Ditangani">Ditangani</option><option value="Selesai">Selesai</option>
           </select>
-          <IconButton variant="ghost" onClick={handleReset} aria-label="Reset filter" icon={<RotateCcw className="h-4 w-4" />} />
+        </label>
+        <IconButton variant="ghost" onClick={handleReset} aria-label="Reset filter" icon={<RotateCcw className="h-4 w-4" />} className="!h-7 !w-7 !p-0" />
         </div>
-      </div>
+      </PageCommandBar>
 
       {/* Table */}
       <div className="flex-1 overflow-auto px-4 py-3">
@@ -323,6 +360,7 @@ export default function AccidentsPage() {
                             variant="ghost"
                             onClick={() => {
                               setSelectedIncident(incident);
+                              setResolutionNote(workflow[incident.id]?.note ?? "");
                               setIsDrawerOpen(true);
                             }}
                             aria-label="Lihat Detail"
@@ -431,6 +469,36 @@ export default function AccidentsPage() {
                 createdAt={selectedIncident.dateTime}
                 useReducedMotion={reducedMotion}
               />
+              <div className="mt-4 border-t border-border pt-4">
+                <label className="block text-xs font-medium text-muted">
+                  <span className="mb-1.5 block">Catatan penanganan</span>
+                  <textarea
+                    value={resolutionNote}
+                    onChange={(event) => setResolutionNote(event.target.value)}
+                    disabled={!can("incident:manage") || selectedIncident.status === "Selesai"}
+                    rows={3}
+                    className="w-full resize-none border border-border bg-surface-1 px-3 py-2 text-sm text-foreground placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-60"
+                    placeholder="Catat tindakan, PIC, atau hasil pemeriksaan"
+                  />
+                </label>
+                {workflow[selectedIncident.id]?.assignee && (
+                  <p className="mt-2 text-[11px] text-muted">
+                    {workflow[selectedIncident.id].assignee} · {formatDate(workflow[selectedIncident.id].updatedAt)}
+                  </p>
+                )}
+                {selectedIncident.status !== "Selesai" && (
+                  <button
+                    type="button"
+                    onClick={handleIncidentProgress}
+                    disabled={!can("incident:manage")}
+                    className="mt-3 flex h-9 w-full items-center justify-center gap-2 bg-brand px-3 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50"
+                    title={!can("incident:manage") ? "Hanya Dispatcher dan Admin yang dapat memperbarui insiden" : undefined}
+                  >
+                    <CheckCircle className="h-4 w-4" />
+                    {selectedIncident.status === "Baru" ? "Ambil penanganan" : "Tandai selesai"}
+                  </button>
+                )}
+              </div>
             </PanelSection>
 
           </div>

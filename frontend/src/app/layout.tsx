@@ -1,7 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ToastProvider } from "@/components/ui/Toast";
+import MaintenanceGate from "@/components/MaintenanceGate";
 import "./globals.css";
+
+// Public maintenance mode must be deliberately enabled for a deployment.
+const MAINTENANCE_MODE = process.env.NEXT_PUBLIC_MAINTENANCE_MODE === "on";
 
 /* ─── Metadata ─────────────────────────────────────────────────────────────── */
 
@@ -41,7 +45,7 @@ export default function RootLayout({
       <body className="antialiased font-sans">
         <ThemeProvider>
           <ToastProvider>
-            {children}
+            {MAINTENANCE_MODE ? <MaintenanceGate /> : children}
           </ToastProvider>
         </ThemeProvider>
       </body>

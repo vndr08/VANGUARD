@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/Table";
 import { Button } from "@/components/ui/Button";
 import { Card, EmptyState } from "@/components/ui/Card";
+import { PageCommandBar, PageCommandTitle, PageMetric } from "@/components/ui/PageChrome";
 import { downloadCsv } from "@/lib/csv";
 import { selectDrivers, type DriverStatus } from "@/lib/driver-data";
 
@@ -40,15 +41,6 @@ function statusLabel(s: DriverStatus): string {
   if (s === "off-duty") return "Lepas tugas";
   if (s === "on-leave") return "Cuti";
   return "Nonaktif";
-}
-
-function SummaryItem({ label, value, color }: { label: string; value: number; color?: string }) {
-  return (
-    <div className="flex items-baseline gap-2 px-3 first:pl-0 last:pr-0">
-      <span className="text-[10px] font-semibold uppercase tracking-widest text-muted">{label}</span>
-      <span className="font-mono text-sm font-semibold tabular-nums" style={color ? { color } : undefined}>{value}</span>
-    </div>
-  );
 }
 
 /* ─── Avatar initials ───────────────────────────────────────────────────────── */
@@ -169,87 +161,67 @@ export default function DriversPage() {
 
   return (
     <div className="flex h-[calc(100dvh-3.625rem)] max-h-[calc(100dvh-3.625rem)] min-h-0 flex-col overflow-hidden">
-      <header className="flex h-12 shrink-0 items-center gap-4 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        <div className="flex shrink-0 items-baseline gap-2">
-          <h1 className="text-sm font-semibold text-foreground">Driver</h1>
-          <span className="font-mono text-xs tabular-nums text-muted">{counts.total} pengemudi</span>
-        </div>
+      <PageCommandBar>
+        <PageCommandTitle title="Driver" meta={`${counts.total} pengemudi`} />
         <div className="flex shrink-0 items-center divide-x divide-border">
-          <SummaryItem label="Total" value={counts.total} />
-          <SummaryItem label="Aktif" value={counts.aktif} color="var(--st-driving)" />
-          <SummaryItem label="Lepas tugas" value={counts.bertugas} color="var(--brand)" />
-          <SummaryItem label="Nonaktif" value={counts.nonaktif} color="var(--text-muted)" />
+          <PageMetric label="Total" value={counts.total} />
+          <PageMetric label="Aktif" value={counts.aktif} color="var(--st-driving)" />
+          <PageMetric label="Lepas tugas" value={counts.bertugas} color="var(--brand)" />
+          <PageMetric label="Nonaktif" value={counts.nonaktif} color="var(--text-muted)" />
         </div>
-        <div className="ml-auto flex shrink-0 items-center">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {searchOpen ? (
+            <div className="relative flex w-64 shrink-0 items-center gap-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setSearch("");
+                    setSearchOpen(false);
+                  }
+                }}
+                placeholder="Cari pengemudi..."
+                className="h-7 min-w-0 flex-1 border border-border bg-surface-1 pl-8 pr-2 text-[11px] text-foreground placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                aria-label="Cari pengemudi"
+              />
+              <button type="button" onClick={() => { setSearch(""); setSearchOpen(false); }} className="flex h-7 w-7 shrink-0 items-center justify-center border border-border text-muted hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Tutup pencarian">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 shrink-0 items-center justify-center border border-border text-muted hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Cari pengemudi">
+              <Search className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <label className="flex h-7 shrink-0 items-center gap-1.5 text-[11px] text-muted">
+            <span>Status</span>
+            <select
+              value={filterStatus}
+              onChange={(event) => setFilterStatus(event.target.value as DriverStatus | "all")}
+              className="h-7 min-w-[142px] border border-border bg-surface-1 px-2 text-[11px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+              aria-label="Filter status pengemudi"
+            >
+              <option value="all">Semua ({counts.total})</option>
+              <option value="active">Aktif ({counts.aktif})</option>
+              <option value="off-duty">Lepas tugas ({counts.bertugas})</option>
+              <option value="on-leave">Cuti ({drivers.filter((driver) => driver.status === "on-leave").length})</option>
+              <option value="inactive">Nonaktif ({drivers.filter((driver) => driver.status === "inactive").length})</option>
+            </select>
+          </label>
+          {isFiltered && (
+            <button onClick={resetFilters} className="flex h-7 shrink-0 items-center gap-1 border border-border px-2 text-[11px] font-medium text-muted hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand">
+              <X className="h-3 w-3" /> Reset
+            </button>
+          )}
           <Button variant="secondary" size="sm" icon={<Download className="h-4 w-4" />} onClick={handleExport} aria-label="Export data driver">
             Export
           </Button>
         </div>
-      </header>
-
-      {/* ─── Toolbar ────────────────────────────────────────────────────────── */}
-      <div className="flex h-11 shrink-0 min-w-0 items-center gap-2 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        {searchOpen ? (
-          <div className="relative flex w-80 shrink-0 items-center gap-2">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  setSearch("");
-                  setSearchOpen(false);
-                }
-              }}
-              placeholder="Cari nama, SIM, atau telepon..."
-              className="h-8 min-w-0 flex-1 border border-border bg-surface-1 pl-8 pr-3 text-xs text-foreground placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-              aria-label="Cari pengemudi"
-            />
-            <button type="button" onClick={() => { setSearch(""); setSearchOpen(false); }} className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Tutup pencarian">
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        ) : (
-          <button type="button" onClick={() => setSearchOpen(true)} className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Cari pengemudi">
-            <Search className="h-4 w-4" />
-          </button>
-        )}
-
-        <div className="flex shrink-0 items-center gap-1">
-            {!searchOpen && <span className="mr-1 text-[10px] font-semibold uppercase tracking-widest text-muted">Status</span>}
-            {([
-              { key: "all", label: "Semua" },
-              { key: "active", label: "Aktif" },
-              { key: "off-duty", label: "Lepas tugas" },
-              { key: "on-leave", label: "Cuti" },
-              { key: "inactive", label: "Nonaktif" },
-            ] as { key: DriverStatus | "all"; label: string }[]).map((f) => (
-              <button
-                key={f.key}
-                onClick={() => setFilterStatus(f.key as DriverStatus | "all")}
-                className={`h-7 shrink-0 border border-border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand
-                  ${filterStatus === f.key
-                    ? "bg-brand text-slate-950"
-                    : "text-muted hover:bg-surface-2 hover:text-foreground"}`}
-                aria-pressed={filterStatus === f.key}
-              >
-                {f.label}
-              </button>
-            ))}
-        </div>
-
-          {isFiltered && (
-            <button
-              onClick={resetFilters}
-              className="flex h-7 shrink-0 items-center gap-1 border border-border px-2.5 text-xs font-medium text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
-            >
-              <X className="h-3 w-3" />
-              Reset
-            </button>
-          )}
-      </div>
+      </PageCommandBar>
 
       {/* ─── Table ─────────────────────────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto px-4 py-3">

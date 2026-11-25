@@ -7,6 +7,7 @@ import { Camera, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, EmptyState } from "@/components/ui/Card";
+import { PageCommandBar, PageCommandTitle, PageMetric } from "@/components/ui/PageChrome";
 import { FLEET_VEHICLES } from "@/lib/fleet-data";
 import { EVIDENCE_SNAPSHOTS, getEvidenceSnapshots, type CameraPosition } from "@/lib/evidence-data";
 
@@ -51,53 +52,44 @@ function SnapshotsPageContent() {
 
   return (
     <div className="flex h-[calc(100dvh-3.625rem)] max-h-[calc(100dvh-3.625rem)] min-h-0 flex-col overflow-hidden bg-bg">
-      <header className="flex h-12 shrink-0 items-center gap-4 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        <div className="flex shrink-0 items-baseline gap-2">
-          <h1 className="text-sm font-semibold text-foreground">Snapshot Kamera</h1>
-          <span className="font-mono text-xs tabular-nums text-muted">{contextualRecords.length} catatan</span>
-          {contextLabel && <span className="border-l border-border pl-2 text-xs text-muted">{contextLabel}</span>}
-        </div>
+      <PageCommandBar>
+        <PageCommandTitle
+          title="Snapshot Kamera"
+          meta={contextLabel ? `${contextualRecords.length} catatan · ${contextLabel}` : `${contextualRecords.length} catatan`}
+        />
         <div className="flex shrink-0 items-center divide-x divide-border text-xs">
-          <div className="flex items-baseline gap-2 px-3 first:pl-0"><span className="text-[10px] font-semibold uppercase tracking-widest text-muted">Tersedia</span><span className="font-mono text-sm font-semibold tabular-nums text-st-driving">{availableCount}</span></div>
-          <div className="flex items-baseline gap-2 px-3"><span className="text-[10px] font-semibold uppercase tracking-widest text-muted">Gagal</span><span className="font-mono text-sm font-semibold tabular-nums text-st-offline">{contextualRecords.length - availableCount}</span></div>
+          <PageMetric label="Tersedia" value={availableCount} color="var(--st-driving)" />
+          <PageMetric label="Gagal" value={contextualRecords.length - availableCount} color="var(--st-offline)" />
         </div>
-      </header>
-
-      <div className="flex h-11 shrink-0 min-w-0 items-center gap-2 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        {searchOpen ? (
-          <div className="relative flex w-80 shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {searchOpen ? (
+          <div className="relative flex w-64 shrink-0 items-center gap-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
             <input
               ref={searchInputRef}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               onKeyDown={(event) => { if (event.key === "Escape") { setSearch(""); setSearchOpen(false); } }}
-              placeholder="Cari plat, kejadian, atau lokasi..."
-              className="h-8 min-w-0 flex-1 border border-border bg-surface-1 pl-8 pr-3 text-xs text-foreground placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+              placeholder="Cari snapshot..."
+              className="h-7 min-w-0 flex-1 border border-border bg-surface-1 pl-8 pr-2 text-[11px] text-foreground placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
               aria-label="Cari snapshot"
             />
-            <button type="button" onClick={() => { setSearch(""); setSearchOpen(false); }} className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Tutup pencarian"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={() => { setSearch(""); setSearchOpen(false); }} className="flex h-7 w-7 shrink-0 items-center justify-center border border-border text-muted hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Tutup pencarian"><X className="h-3.5 w-3.5" /></button>
           </div>
         ) : (
-          <button type="button" onClick={() => setSearchOpen(true)} className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Cari snapshot"><Search className="h-4 w-4" /></button>
+          <button type="button" onClick={() => setSearchOpen(true)} className="flex h-7 w-7 shrink-0 items-center justify-center border border-border text-muted hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Cari snapshot"><Search className="h-3.5 w-3.5" /></button>
         )}
-          <div className="flex shrink-0 items-center gap-1">
-            {!searchOpen && <span className="mr-1 text-[10px] font-semibold uppercase tracking-widest text-muted">Kamera</span>}
-            {cameraOptions.map((option) => (
-              <button
-                key={option}
-                onClick={() => setCamera(option)}
-                className={`h-7 shrink-0 border border-border px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-brand ${camera === option ? "bg-brand text-slate-950" : "text-muted hover:bg-surface-2 hover:text-foreground"}`}
-                aria-pressed={camera === option}
-              >
-                {option === "all" ? "Semua kamera" : option}
-              </button>
-            ))}
-          </div>
+          <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
+            <span>Kamera</span>
+            <select value={camera} onChange={(event) => setCamera(event.target.value as CameraPosition | "all")} className="h-7 min-w-[130px] border border-border bg-surface-1 px-2 text-[11px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-brand" aria-label="Filter kamera">
+              {cameraOptions.map((option) => <option key={option} value={option}>{option === "all" ? "Semua kamera" : option}</option>)}
+            </select>
+          </label>
           {(search || camera !== "all") && (
             <Button variant="ghost" size="sm" icon={<X className="h-4 w-4" />} onClick={resetFilters}>Reset</Button>
           )}
-      </div>
+        </div>
+      </PageCommandBar>
 
       <main className="min-h-0 flex-1 overflow-auto px-4 py-3">
         {records.length === 0 ? (

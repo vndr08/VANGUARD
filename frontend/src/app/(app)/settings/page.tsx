@@ -3,6 +3,7 @@
 import { Check, Moon, Radio, Rows3, Sun } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 import { useAppContext, type TelemetriInterval } from "@/components/context/AppContext";
+import { PageCommandBar, PageCommandTitle } from "@/components/ui/PageChrome";
 
 const ACCENTS = [
   { id: "yellow" as const, label: "Signal Yellow", color: "#FFC500" },
@@ -43,22 +44,16 @@ export default function SettingsPage() {
   const interval = String(telemetriInterval / 1000) as TelemetriInterval;
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-bg">
-      <header className="border-b border-border bg-surface-1 px-6 py-4">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-label uppercase tracking-wide text-muted">Workspace</p>
-            <h1 className="mt-0.5 text-h1 font-semibold text-foreground">Pengaturan</h1>
-            <p className="mt-0.5 text-sm text-muted">Preferensi lokal yang langsung diterapkan di perangkat ini</p>
-          </div>
+    <div className="flex h-[calc(100dvh-3.625rem)] max-h-[calc(100dvh-3.625rem)] min-h-0 flex-col overflow-hidden bg-bg">
+      <PageCommandBar className="justify-between">
+        <PageCommandTitle title="Pengaturan workspace" meta="Preferensi lokal perangkat ini" />
           <div className="flex items-center gap-2 text-sm text-muted" role="status">
             <span className={`h-2 w-2 rounded-full ${isConnected ? "bg-st-driving" : "bg-st-offline"}`} />
             {isConnected ? "Telemetry terhubung" : "Menggunakan data lokal"}
           </div>
-        </div>
-      </header>
+      </PageCommandBar>
 
-      <main className="mx-auto w-full max-w-5xl px-6 py-6">
+      <main className="min-h-0 w-full flex-1 overflow-y-auto px-4 py-3">
         <div className="border-y border-border">
           <SettingRow title="Tema" description="Gunakan kontras yang sesuai dengan kondisi ruang kerja.">
             <div className="inline-flex rounded-lg border border-border bg-surface-2 p-1" aria-label="Pilih tema">

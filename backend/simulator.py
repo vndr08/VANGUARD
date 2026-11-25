@@ -6,11 +6,13 @@ Sends telemetry data to the backend every 3 seconds.
 
 import asyncio
 import math
+import os
 import random
 
 import httpx
 
 API_URL = "http://localhost:8000/api/telemetry/"
+TELEMETRY_WRITE_TOKEN = os.getenv("TELEMETRY_WRITE_TOKEN", "")
 
 ROUTES = [
     {"name": "Jakarta", "center": (-6.2088, 106.8456), "radius": 0.08},
@@ -91,6 +93,14 @@ async def run_simulator():
                 try:
                     await client.post(
                         API_URL,
+                        headers={
+                            "X-Telemetry-Source": "simulator",
+                            **(
+                                {"X-Vanguard-Telemetry-Token": TELEMETRY_WRITE_TOKEN}
+                                if TELEMETRY_WRITE_TOKEN
+                                else {}
+                            ),
+                        },
                         json={
                             "vehicle_id": truck.vehicle_id,
                             "latitude": round(truck.lat, 6),

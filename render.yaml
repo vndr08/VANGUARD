@@ -1,0 +1,59 @@
+# Semi-production VANGUARD stack. Render prompts for sync:false secrets at first setup.
+databases:
+  - name: vanguard-staging-db
+    plan: basic-256mb
+    databaseName: vanguard
+    user: vanguard
+
+services:
+  - type: web
+    name: vanguard-staging-api
+    runtime: python
+    plan: starter
+    region: singapore
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: python -m backend.bootstrap_staging && uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vanguard-staging-db
+          property: connectionString
+      - key: ENVIRONMENT
+        value: staging
+      - key: CORS_ORIGINS
+        value: http://localhost:3000,http://127.0.0.1:3000
+      - key: TRACCAR_DEVICE_VEHICLE_MAP
+        value: 1:1
+      - key: TRACCAR_FORWARD_TOKEN
+        sync: false
+      - key: TELEMETRY_WRITE_TOKEN
+        generateValue: true
+      - key: OPERATOR_WRITE_TOKEN
+        generateValue: true
+
+  - type: web
+    name: vanguard-staging-web
+    runtime: node
+    plan: starter
+    region: singapore
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start -- -p $PORT
+    envVars:
+      - key: API_PROXY_URL
+        fromService:
+          name: vanguard-staging-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: OPERATOR_WRITE_TOKEN
+        fromService:
+          name: vanguard-staging-api
+          type: web
+          envVarKey: OPERATOR_WRITE_TOKEN
+      - key: STAGING_ACCESS_USER
+        sync: false
+      - key: STAGING_ACCESS_PASSWORD
+        sync: false
+      - key: NEXT_PUBLIC_MAINTENANCE_MODE
+        value: "off"

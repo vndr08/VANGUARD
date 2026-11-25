@@ -5,6 +5,7 @@ import {
   usePathname,
 } from "next/navigation";
 import { useEffect, useState } from "react";
+import { motion } from "motion/react";
 import Sidebar from "./Sidebar";
 import { CommandPalette } from "@/components/ui/CommandPalette";
 import { NotificationDropdown } from "@/components/ui/NotificationDropdown";
@@ -14,6 +15,8 @@ import { AppContextProvider, useAppContext } from "@/components/context/AppConte
 import { FLEET_VEHICLES } from "@/lib/fleet-data";
 import { MAP_AUTO_COLLAPSE_BREAKPOINT, W_EXPANDED, W_RAIL } from "@/lib/layout-constants";
 import TelemetryTicker from "@/components/v2/TelemetryTicker";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useAccessControl } from "@/lib/access-control";
 
 /* ─── Telemetri Refresh Bus ──────────────────────────────────────────────── */
 /** Dispatches "vanguard:telemetri-refresh" CustomEvent on window at each interval. */
@@ -51,7 +54,8 @@ const PAGE_TITLES: Record<string, { title: string; summary: string }> = {
   },
   "/locate": { title: "Lacak Unit", summary: "Cari dan pantau kendaraan" },
   "/geofences": { title: "Geofence", summary: "Virtual zones" },
-  "/tasks": { title: "Task Monitor", summary: "Shipment tracking" },
+  "/tasks": { title: "Tugas", summary: "Buat dan kelola penugasan" },
+  "/shipments": { title: "Perjalanan", summary: "Pantau rute dan status perjalanan" },
   "/vehicles": { title: "Vehicle", summary: "Fleet management" },
   "/drivers": { title: "Driver", summary: "Driver management" },
   "/history": { title: "Trip History", summary: "Replay and investigate" },
@@ -80,23 +84,18 @@ function getPageInfo(pathname: string) {
   return PAGE_TITLES[pathname] ?? { title: "VANGUARD", summary: "" };
 }
 
-interface WorkspaceUser {
-  name: string;
-  role: string;
-  initials: string;
-}
-
-const CURRENT_USER: WorkspaceUser = {
+const CURRENT_USER = {
   name: "Operator Lokal",
-  role: "Workspace lokal",
   initials: "OL",
 };
 
 function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const reducedMotion = useReducedMotion();
   const [sidebarPreference, setSidebarPreference] = useState<boolean | null>(null);
   const [viewportWidth, setViewportWidth] = useState<number | null>(null);
   const { vehicles } = useAppContext();
+  const { role, roleMeta, setRole } = useAccessControl();
 
   const isMapPrimary = MAP_PRIMARY_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
@@ -302,14 +301,16 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 </div>
                 <div className="hidden 2xl:flex flex-col items-start">
                   <span className="text-xs font-medium text-foreground leading-tight">{CURRENT_USER.name}</span>
-                  <span className="text-[9px] text-muted leading-tight">{CURRENT_USER.role}</span>
+                  <span className="text-[9px] text-muted leading-tight">{roleMeta.label}</span>
                 </div>
               </button>
               {userMenuOpen && (
                 <UserMenuDropdown
                   userName={CURRENT_USER.name}
-                  userRole={CURRENT_USER.role}
+                  userRole={roleMeta.label}
                   userInitials={CURRENT_USER.initials}
+                  workspaceRole={role}
+                  onRoleChange={setRole}
                   onClose={() => setUserMenuOpen(false)}
                 />
               )}
@@ -322,9 +323,15 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <TelemetryTicker />
 
         {/* ── Content ─────────────────────────────────────────── */}
-        <main className="v2-page-stage min-w-0 max-w-full min-h-[calc(100dvh-3.625rem)]">
+        <motion.main
+          key={pathname}
+          initial={reducedMotion ? false : { opacity: 0.88, x: 6, filter: "blur(1.5px)" }}
+          animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          className="v2-page-stage min-w-0 max-w-full min-h-[calc(100dvh-3.625rem)]"
+        >
           {children}
-        </main>
+        </motion.main>
 
       </div>
     </div>

@@ -19,6 +19,7 @@ export interface RouteStop {
   name: string;
   latitude: number;
   longitude: number;
+  geofenceId?: number;
 }
 
 export interface TripTrackPoint {

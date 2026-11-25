@@ -200,7 +200,7 @@ const config: Config = {
         ],
         label: [
           "var(--text-label)",
-          { lineHeight: "var(--leading-label-md)", fontWeight: "500" },
+          { lineHeight: "var(--leading-label)", fontWeight: "500" },
         ],
         mono: [
           "var(--text-mono-kpi)",

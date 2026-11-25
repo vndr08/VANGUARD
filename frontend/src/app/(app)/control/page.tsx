@@ -22,6 +22,7 @@ import {
 import { StatusPill } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/Card";
+import { PageCommandBar, PageCommandTitle, PageMetric } from "@/components/ui/PageChrome";
 import { useAppContext } from "@/components/context/AppContext";
 import { FLEET_VEHICLES } from "@/lib/fleet-data";
 import type { Vehicle } from "@/types";
@@ -45,15 +46,6 @@ const COMMANDS: CommandDefinition[] = [
   { label: "Nyalakan AC", description: "Aktifkan AC kabin jika didukung", icon: Snowflake },
   { label: "Matikan AC", description: "Nonaktifkan AC kabin jika didukung", icon: VolumeX },
 ];
-
-function SummaryItem({ label, value, color }: { label: string; value: number; color?: string }) {
-  return (
-    <div className="flex items-baseline gap-2 px-3 first:pl-0 last:pr-0">
-      <span className="text-[10px] font-semibold uppercase tracking-widest text-muted">{label}</span>
-      <span className="font-mono text-sm font-semibold tabular-nums" style={color ? { color } : undefined}>{value}</span>
-    </div>
-  );
-}
 
 function CommandCard({ command }: { command: CommandDefinition }) {
   const Icon = command.icon;
@@ -118,21 +110,18 @@ export default function ControlPage() {
 
   return (
     <div className="flex h-[calc(100dvh-3.625rem)] max-h-[calc(100dvh-3.625rem)] min-h-0 flex-col overflow-hidden">
-      <header className="flex h-12 shrink-0 items-center gap-4 overflow-x-auto border-b border-border bg-surface-1 px-4">
-        <div className="flex shrink-0 items-baseline gap-2">
-          <h1 className="text-sm font-semibold text-foreground">Control Panel</h1>
-          <span className="font-mono text-xs tabular-nums text-muted">{vehicles.length} unit</span>
-        </div>
+      <PageCommandBar>
+        <PageCommandTitle title="Control Panel" meta={`${vehicles.length} unit`} />
         <div className="flex shrink-0 items-center divide-x divide-border">
-          <SummaryItem label="Terhubung" value={onlineCount} color="var(--st-driving)" />
-          <SummaryItem label="Dipilih" value={selectedCount} color="var(--brand)" />
-          <SummaryItem label="Perintah" value={COMMANDS.length} />
+          <PageMetric label="Terhubung" value={onlineCount} color="var(--st-driving)" />
+          <PageMetric label="Dipilih" value={selectedCount} color="var(--brand)" />
+          <PageMetric label="Perintah" value={COMMANDS.length} />
         </div>
         <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted"><ShieldAlert className="h-3.5 w-3.5 text-st-idle" />Kanal perangkat belum terhubung</span>
-      </header>
+      </PageCommandBar>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <aside className="flex w-[320px] shrink-0 flex-col overflow-hidden border-r border-border bg-surface-1">
+        <aside className="flex w-[360px] shrink-0 flex-col overflow-hidden border-r border-border bg-surface-1">
           <div className="shrink-0 border-b border-border px-3 py-2">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
@@ -187,7 +176,7 @@ export default function ControlPage() {
         </aside>
 
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg">
-          <div className="flex h-11 shrink-0 items-center justify-between border-b border-border bg-surface-1 px-4">
+          <div className="flex h-10 shrink-0 items-center justify-between border-b border-border bg-surface-1 px-3">
             <div className="flex items-center gap-2">
               <Radio className="h-4 w-4 text-muted" />
               <span className="text-sm font-semibold text-foreground">Perintah perangkat</span>

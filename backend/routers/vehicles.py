@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
-from ..models import Driver, Vehicle
+from ..config import settings
+from ..models import Driver, TelemetryReceipt, Vehicle
 from ..schemas import VehicleResponse
 
 router = APIRouter()
@@ -19,6 +20,14 @@ async def get_vehicles(db: AsyncSession = Depends(get_db)):
     vehicles = []
     for row in result.all():
         v = row[0]
+        physical_result = await db.execute(
+            select(
+                exists().where(
+                    TelemetryReceipt.source == "traccar",
+                    TelemetryReceipt.vehicle_id == v.id,
+                )
+            )
+        )
         vehicles.append(
             VehicleResponse(
                 id=v.id,
@@ -37,6 +46,7 @@ async def get_vehicles(db: AsyncSession = Depends(get_db)):
                 odometer=v.odometer or 0,
                 last_update=v.last_update,
                 driver_name=row[1],
+                telemetry_source=("physical" if physical_result.scalar() else "simulated"),
             )
         )
     return vehicles
@@ -53,6 +63,14 @@ async def get_vehicle(vehicle_id: int, db: AsyncSession = Depends(get_db)):
     if not row:
         raise HTTPException(status_code=404, detail="Vehicle not found")
     v = row[0]
+    physical_result = await db.execute(
+        select(
+            exists().where(
+                TelemetryReceipt.source == "traccar",
+                TelemetryReceipt.vehicle_id == v.id,
+            )
+        )
+    )
     return VehicleResponse(
         id=v.id,
         plate_number=v.plate_number,
@@ -70,4 +88,5 @@ async def get_vehicle(vehicle_id: int, db: AsyncSession = Depends(get_db)):
         odometer=v.odometer or 0,
         last_update=v.last_update,
         driver_name=row[1],
+        telemetry_source=("physical" if physical_result.scalar() else "simulated"),
     )

@@ -145,8 +145,7 @@ function ToastItem({ toast, onRemove, style }: ToastItemProps) {
         "max-w-sm"
       )}
       style={{
-        borderLeftWidth: "3px",
-        borderLeftColor: config.color,
+        borderColor: `color-mix(in srgb, ${config.color} 55%, var(--border))`,
         animationDelay: `calc(var(--index, 0) * 50ms)`,
         ...style,
       }}

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/Button";
 import { TaskStatusBadge } from "@/components/ui/Badge";
+import { PageCommandBar, PageCommandTitle } from "@/components/ui/PageChrome";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { FLEET_VEHICLES } from "@/lib/fleet-data";
 import { OPERATIONS_DATASET } from "@/lib/operations-data";
@@ -77,9 +78,9 @@ export default function TaskDetailPage() {
 
   if (!task || !trip || !vehicle) {
     return (
-      <div className="flex h-[calc(100vh-4rem)] flex-col items-center justify-center gap-4 bg-surface-1">
+      <div className="flex h-[calc(100dvh-3.625rem)] flex-col items-center justify-center gap-4 bg-surface-1">
         <AlertCircle className="w-12 h-12 text-st-stop" />
-        <h1 className="text-lg font-semibold text-foreground">Tugas Tidak Ditemukan</h1>
+        <h2 className="text-lg font-semibold text-foreground">Tugas Tidak Ditemukan</h2>
         <p className="text-sm text-muted">Tugas dengan ID &ldquo;{taskId}&rdquo; tidak ditemukan.</p>
         <Button variant="primary" size="sm" icon={<ArrowLeft className="w-4 h-4" />} onClick={() => router.push("/tasks")}>
           Kembali ke Task Monitor
@@ -116,35 +117,18 @@ export default function TaskDetailPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden">
-      {/* ── Header ─────────────────────────────────────────────────────── */}
-      <header className="shrink-0 border-b border-border bg-surface-1 px-4 py-3">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <IconButton
-              icon={<ArrowLeft className="w-4 h-4" />}
-              onClick={() => router.push("/tasks")}
-              variant="ghost"
-              aria-label="Kembali"
-            />
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-brand flex items-center justify-center">
-                <Route className="w-4 h-4 text-white" />
-              </div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold text-foreground">Detail Tugas</h1>
-                <span className="text-muted">•</span>
-                <span className="font-mono text-sm font-semibold text-foreground">{vehicle.plate_number}</span>
-                <TaskStatusBadge status={task.status as any} />
-              </div>
-            </div>
-          </div>
-          <Button variant="ghost" size="sm" onClick={() => router.push("/tasks")}>
-            <ArrowLeft className="w-4 h-4 mr-1" />
-            Kembali
-          </Button>
-        </div>
-      </header>
+    <div className="flex h-[calc(100dvh-3.625rem)] max-h-[calc(100dvh-3.625rem)] min-h-0 flex-col overflow-hidden">
+      <PageCommandBar>
+        <IconButton
+          icon={<ArrowLeft className="h-4 w-4" />}
+          onClick={() => router.push("/tasks")}
+          variant="ghost"
+          aria-label="Kembali ke Task Monitor"
+          className="!h-7 !w-7 !p-0"
+        />
+        <PageCommandTitle title={task.name} meta={vehicle.plate_number} />
+        <TaskStatusBadge status={task.status as any} />
+      </PageCommandBar>
 
       {/* ── Content ────────────────────────────────────────────────────── */}
       <div className="flex-1 flex overflow-hidden">

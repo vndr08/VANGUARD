@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { FLEET_VEHICLES, toMapVehicle } from "@/lib/fleet-data";
+import { W_LIST } from "@/lib/layout-constants";
 import { useAppContext } from "@/components/context/AppContext";
 import type { Vehicle } from "@/types";
 import { useToast } from "@/components/ui/Toast";
@@ -148,9 +149,9 @@ export default function LocatePage() {
       {/* ─── Body: 2-column ────────────────────────────────────────────── */}
       <div className="flex-1 overflow-hidden flex">
         {/* ── LEFT: Search + List ──────────────────────────────────────── */}
-        <div className="flex w-[340px] shrink-0 flex-col overflow-hidden border-r border-border bg-surface-1">
+        <div className="flex shrink-0 flex-col overflow-hidden border-r border-border bg-surface-1" style={{ width: W_LIST }}>
           {/* Compact list header / search */}
-          <div className="flex h-14 shrink-0 items-center border-b border-border px-4">
+          <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-3">
             {searchOpen ? (
               <div className="relative flex w-full items-center gap-2">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -183,9 +184,9 @@ export default function LocatePage() {
               </div>
             ) : (
               <>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground">Daftar Unit</p>
-                  <p className="mt-0.5 text-xs text-muted">{rows.length} dari {vehicles.length} unit</p>
+                <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                  <p className="sign shrink-0 text-[13px] font-semibold uppercase tracking-[0.06em] text-foreground">Daftar Unit</p>
+                  <p className="truncate font-mono text-[11px] tabular-nums text-muted">{rows.length}/{vehicles.length}</p>
                 </div>
                 {isFiltered && (
                   <button
@@ -196,6 +197,18 @@ export default function LocatePage() {
                     Reset
                   </button>
                 )}
+                <select
+                  value={filterStatus}
+                  onChange={(event) => setFilterStatus(event.target.value as FilterStatus)}
+                  className="h-7 min-w-[112px] border border-border bg-surface-1 px-2 text-[11px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+                  aria-label="Filter status unit"
+                >
+                  <option value="all">Semua ({counts.all})</option>
+                  <option value="driving">Jalan ({counts.driving})</option>
+                  <option value="idle">Diam ({counts.idle})</option>
+                  <option value="stopped">Berhenti ({counts.stopped})</option>
+                  <option value="offline">Offline ({counts.offline})</option>
+                </select>
                 <button
                   type="button"
                   onClick={() => setSearchOpen(true)}
@@ -206,32 +219,6 @@ export default function LocatePage() {
                 </button>
               </>
             )}
-          </div>
-
-          {/* Status filter */}
-          <div className="flex h-10 shrink-0 items-stretch overflow-x-auto border-b border-border" aria-label="Filter status unit">
-            {([
-              { key: "all" as FilterStatus, label: "Semua" },
-              { key: "driving" as FilterStatus, label: "Jalan" },
-              { key: "idle" as FilterStatus, label: "Diam" },
-              { key: "stopped" as FilterStatus, label: "Berhenti" },
-              { key: "offline" as FilterStatus, label: "Offline" },
-            ]).map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setFilterStatus(item.key)}
-                className={`flex min-w-0 flex-1 items-center justify-center gap-1 border-r border-border px-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand ${
-                  filterStatus === item.key
-                    ? "bg-brand text-slate-950"
-                    : "text-muted hover:bg-surface-2 hover:text-foreground"
-                }`}
-                aria-pressed={filterStatus === item.key}
-              >
-                <span>{item.label}</span>
-                <span className="font-mono text-[11px] tabular-nums opacity-70">{counts[item.key]}</span>
-              </button>
-            ))}
           </div>
 
           {/* Unit list */}
@@ -259,23 +246,24 @@ export default function LocatePage() {
                       onClick={() => handleSelect(v)}
                       aria-label={`Pilih unit ${v.plate_number}`}
                       className={
-                        "w-full border-b border-border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-inset " +
+                        "v2-selectable-row w-full border-b border-border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-inset " +
                         (isSelected
-                          ? "border-l-[3px] border-l-brand bg-brand/10"
-                          : "border-l-[3px] border-l-transparent hover:bg-surface-2")
+                          ? "bg-brand/10"
+                          : "hover:bg-surface-2")
                       }
+                      data-selected={isSelected}
                     >
                       {/* Unit identity */}
-                      <div className="flex min-w-0 items-baseline gap-2.5">
-                        <span className={`shrink-0 whitespace-nowrap font-mono text-base font-bold tabular-nums ${isSelected ? "text-brand" : "text-foreground"}`}>
+                      <div className="flex min-w-0 items-baseline gap-2">
+                        <span className={`shrink-0 whitespace-nowrap font-mono text-[15px] font-bold tabular-nums ${isSelected ? "text-brand" : "text-foreground"}`}>
                           {v.plate_number}
                         </span>
-                        <span className="min-w-0 flex-1 truncate text-sm text-muted">
+                        <span className="min-w-0 flex-1 truncate text-xs text-muted">
                           {v.driver_name || "Belum ditugaskan"}
                         </span>
                       </div>
                       {/* Status + heading + update */}
-                      <div className="mt-2 flex items-center gap-3 text-xs text-muted">
+                      <div className="mt-1.5 flex items-center gap-2.5 text-[11px] text-muted">
                         <span className="inline-flex items-center gap-1 font-medium">
                           <span className={`h-1.5 w-1.5 rounded-full ${
                             v.status === "driving" ? "bg-st-driving" :
@@ -315,17 +303,17 @@ export default function LocatePage() {
           />
 
           {/* Map overlay: info chip top-left */}
-          <div className="absolute top-4 left-4 z-dock">
+          <div className="absolute left-3 top-3 z-dock">
             <Card padding="sm">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-lg bg-brand flex items-center justify-center">
-                  <Truck className="w-5 h-5 text-white" />
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded bg-brand">
+                  <Truck className="h-4 w-4 text-white" />
                 </div>
                 <div>
-                  <p className="text-base font-bold text-foreground">
+                  <p className="text-sm font-bold text-foreground">
                     {selected ? selected.plate_number : "Pilih unit"}
                   </p>
-                  <p className="text-sm text-muted">
+                  <p className="text-xs text-muted">
                     {selected ? `${selected.brand} ${selected.model}` : "Klik unit di daftar"}
                   </p>
                 </div>
@@ -335,7 +323,7 @@ export default function LocatePage() {
                   icon={<Crosshair className="w-3.5 h-3.5" />}
                   onClick={handleFitAll}
                   aria-label="Pusatkan ke semua unit"
-                  className="ml-2"
+                  className="ml-1"
                 >
                   Semua
                 </Button>
@@ -345,17 +333,17 @@ export default function LocatePage() {
 
           {/* Detail card bottom */}
           {selected ? (
-            <div className="absolute bottom-4 left-4 right-4 z-dock">
-              <Card padding="md">
+            <div className="absolute bottom-3 left-3 z-dock w-[min(680px,calc(100%-1.5rem))]">
+              <Card padding="sm">
                 {/* Header row */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-lg bg-surface-2 border border-border flex items-center justify-center shrink-0">
-                      <Truck className="w-5 h-5 text-muted" />
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-border bg-surface-2">
+                      <Truck className="h-4 w-4 text-muted" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-lg text-foreground">{selected.plate_number}</span>
+                        <span className="font-mono text-base font-bold text-foreground">{selected.plate_number}</span>
                         <StatusPill
                           status={toBadgeStatus(selected.status as VehicleStatus)}
                           showIcon={false}
@@ -364,7 +352,7 @@ export default function LocatePage() {
                           className="text-xs px-1.5 py-0.5"
                         />
                       </div>
-                      <p className="text-sm text-muted mt-1">
+                      <p className="mt-0.5 truncate text-xs text-muted">
                         {selected.driver_name || "Belum ditugaskan"} &middot; {selected.brand} {selected.model}
                       </p>
                     </div>
@@ -380,29 +368,29 @@ export default function LocatePage() {
                 </div>
 
                 {/* Stats grid */}
-                <div className="mt-3 grid grid-cols-4 gap-2">
-                  <div className="rounded bg-surface-2 border border-border px-3 py-2">
+                <div className="mt-2 grid grid-cols-4 gap-1.5">
+                  <div className="rounded bg-surface-2 border border-border px-2 py-1.5">
                     <p className="text-[9px] font-semibold uppercase tracking-widest text-muted">Kecepatan</p>
-                    <p className="text-sm font-bold font-mono tabular-nums text-foreground mt-0.5">
+                    <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-foreground">
                       {selected.speed > 0 ? Math.round(selected.speed) + " km/h" : "—"}
                     </p>
                   </div>
-                  <div className="rounded bg-surface-2 border border-border px-3 py-2">
+                  <div className="rounded bg-surface-2 border border-border px-2 py-1.5">
                     <p className="text-[9px] font-semibold uppercase tracking-widest text-muted">Heading</p>
-                    <p className="text-sm font-bold font-mono tabular-nums text-foreground mt-0.5">
+                    <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-foreground">
                       {Math.round(selected.heading)}&deg;
                     </p>
                   </div>
-                  <div className="rounded bg-surface-2 border border-border px-3 py-2">
+                  <div className="rounded bg-surface-2 border border-border px-2 py-1.5">
                     <p className="text-[9px] font-semibold uppercase tracking-widest text-muted">GPS</p>
-                    <p className="text-sm font-semibold text-foreground mt-0.5">
+                    <p className="mt-0.5 text-xs font-semibold text-foreground">
                       <span className={"inline-flex items-center gap-1 " + (selected.status !== "offline" ? "text-st-driving" : "text-st-offline")}>
                         <span className={"w-1.5 h-1.5 rounded-full " + (selected.status !== "offline" ? "bg-st-driving animate-live-pulse" : "bg-st-offline")} />
                         {selected.status !== "offline" ? "Online" : "Offline"}
                       </span>
                     </p>
                   </div>
-                  <div className="rounded bg-surface-2 border border-border px-3 py-2">
+                  <div className="rounded bg-surface-2 border border-border px-2 py-1.5">
                     <p className="text-[9px] font-semibold uppercase tracking-widest text-muted">Update</p>
                     <p className="text-xs font-semibold text-muted mt-0.5">
                       {formatLastUpdate(selected.last_update)}
@@ -411,18 +399,18 @@ export default function LocatePage() {
                 </div>
 
                 {/* Coordinates */}
-                <div className="mt-2 rounded bg-surface-2 border border-border px-3 py-2 flex items-center gap-2">
-                  <MapPin className="w-4 h-4 text-muted shrink-0" />
-                  <span className="text-sm font-mono tabular-nums text-foreground flex-1">
+                <div className="mt-1.5 flex items-center gap-2 rounded border border-border bg-surface-2 px-2 py-1.5">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-muted" />
+                  <span className="flex-1 font-mono text-xs tabular-nums text-foreground">
                     {selected.latitude?.toFixed(6) ?? "—"}, {selected.longitude?.toFixed(6) ?? "—"}
                   </span>
-                  <span className="text-sm text-muted truncate max-w-[160px]">
+                  <span className="max-w-[140px] truncate text-xs text-muted">
                     {getMockAddress(selected.latitude, selected.longitude)}
                   </span>
                 </div>
 
                 {/* Quick actions */}
-                <div className="mt-3 flex items-center gap-2">
+                <div className="mt-2 flex items-center gap-2">
                   <Button
                     size="sm"
                     variant="primary"

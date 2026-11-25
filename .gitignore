@@ -6,6 +6,8 @@ __pycache__/
 .next/
 frontend/.next-playwright/
 frontend/.next-build/
+frontend/.next-local/
+frontend/.next-qa/
 frontend/test-results/
 frontend/playwright-report/
 .DS_Store
@@ -18,3 +20,4 @@ frontend/tsconfig.tsbuildinfo
 /index.html
 explore-*.js
 tramos-login.js
+.vercel

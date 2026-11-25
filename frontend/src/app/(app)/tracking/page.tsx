@@ -8,7 +8,6 @@ import {
   Map,
   Table as TableIcon,
   Search,
-  Filter,
   Maximize2,
   CircleDot,
   Hexagon,
@@ -39,6 +38,7 @@ import { Button } from "@/components/ui/Button";
 import { useLayerVisibility } from "@/hooks/useMapHooks";
 import { DEFAULT_LAYER_VISIBILITY } from "@/components/map/types";
 import type { LayerVisibility } from "@/components/map/types";
+import { W_LIST } from "@/lib/layout-constants";
 
 /* ─── Map (lazy — browser only) ─────────────────────────────────────────── */
 const TrackingMap = dynamic(() => import("@/components/map/TrackingMap"), {
@@ -388,13 +388,13 @@ function TrackingPageContent() {
   /* ── Grouped vehicle list for map sidebar ──────────────────────────────── */
   const groupedVehicles = useMemo(() => {
     const groups: Record<string, Vehicle[]> = {};
-    filteredVehicles.forEach((v) => {
+    sortedVehicles.forEach((v) => {
       const canonical = toCanonicalStatus(v.status);
       if (!groups[canonical]) groups[canonical] = [];
       groups[canonical].push(v);
     });
     return groups;
-  }, [filteredVehicles]);
+  }, [sortedVehicles]);
 
   const orderedListVehicles = useMemo(
     () =>
@@ -581,81 +581,86 @@ function TrackingPageContent() {
     <div className="flex h-[calc(100dvh-3.625rem)] max-h-[calc(100dvh-3.625rem)] min-h-0 flex-col overflow-hidden">
       {/* ── TOOLBAR ────────────────────────────────────────────────────────── */}
       <header
-        className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border bg-surface-1 px-2 py-1 xl:h-11 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:gap-4 xl:px-4 xl:py-0"
+        className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border bg-surface-1 px-2 py-1 xl:h-9 xl:grid-cols-[auto_minmax(0,1fr)_auto] xl:gap-2 xl:px-3 xl:py-0"
         role="toolbar"
         aria-label="Kontrol Realtime Monitor"
       >
         {/* Left: mode toggle */}
-        <div className="flex h-8 shrink-0 items-center gap-1 border border-border bg-surface-2 p-0.5">
+        <div className="flex h-7 shrink-0 items-center gap-1 border border-border bg-surface-2 p-0.5">
           <button
             id="tsb-mode-map"
             onClick={() => handleModeToggle("map")}
-            className={`flex h-7 items-center gap-2 px-3 text-sm font-medium transition-all duration-200 focus-visible:outline-2 focus-visible:outline-brand ${
+            className={`flex h-6 items-center gap-1.5 px-2 text-xs font-medium transition-all duration-200 focus-visible:outline-2 focus-visible:outline-brand ${
               viewMode === "map"
                 ? "bg-brand text-white shadow-sm"
                 : "text-muted hover:text-foreground hover:bg-surface-3"
             }`}
             aria-pressed={viewMode === "map"}
           >
-            <Map className="h-4 w-4" />
+            <Map className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Peta</span>
           </button>
           <button
             id="tsb-mode-tbl"
             onClick={() => handleModeToggle("table")}
-            className={`flex h-7 items-center gap-2 px-3 text-sm font-medium transition-all duration-200 focus-visible:outline-2 focus-visible:outline-brand ${
+            className={`flex h-6 items-center gap-1.5 px-2 text-xs font-medium transition-all duration-200 focus-visible:outline-2 focus-visible:outline-brand ${
               viewMode === "table"
                 ? "bg-brand text-white shadow-sm"
                 : "text-muted hover:text-foreground hover:bg-surface-3"
             }`}
             aria-pressed={viewMode === "table"}
           >
-            <TableIcon className="h-4 w-4" />
+            <TableIcon className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Tabel</span>
           </button>
         </div>
 
-        {/* Center: operational status filters */}
-        <div
+        {/* Center: compact operational status filter */}
+        <label
           id="tracking-status-filter"
-          className="order-3 col-span-2 flex min-w-0 items-center gap-0.5 overflow-x-auto xl:order-none xl:col-span-1"
-          aria-label="Filter status armada"
+          className="order-3 col-span-2 flex h-7 min-w-0 items-center gap-1.5 xl:order-none xl:col-span-1"
         >
-          <Filter className="mr-1 h-4 w-4 shrink-0 text-muted" />
-          {(Object.keys(STATUS_META) as FilterStatus[])
-            .filter((key) => key === "all" || counts[key] > 0 || key === filter)
-            .map((key) => (
-            <button
-              key={key}
-              data-status-filter={key}
-              onClick={() => setFilter(key)}
-              className={`group inline-flex h-7 shrink-0 items-center gap-1.5 border-l border-border px-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand ${
-                filter === key
-                  ? "bg-brand text-slate-950"
-                  : "text-muted hover:bg-surface-2 hover:text-foreground"
-              }`}
-              aria-pressed={filter === key}
-            >
-              {key !== "all" && (
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ background: STATUS_META[key].colorVar }}
-                />
-              )}
-              <span>{STATUS_META[key].label}</span>
-              <span className={filter === key ? "font-mono text-xs text-slate-950/70" : "font-mono text-xs text-faint"}>
-                {counts[key]}
-              </span>
-            </button>
-            ))}
-        </div>
+          <span className="text-[11px] text-muted">Status</span>
+          <select
+            value={filter}
+            onChange={(event) => setFilter(event.target.value as FilterStatus)}
+            className="h-7 min-w-[148px] border border-border bg-surface-1 px-2 text-[11px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+            aria-label="Filter status armada"
+          >
+            {(Object.keys(STATUS_META) as FilterStatus[])
+              .filter((key) => key === "all" || counts[key] > 0 || key === filter)
+              .map((key) => (
+                <option key={key} value={key}>
+                  {STATUS_META[key].label} ({counts[key]})
+                </option>
+              ))}
+          </select>
+        </label>
 
         {/* Right: map presentation controls */}
         <div className="flex min-w-0 items-center justify-self-end gap-1 xl:gap-2">
+          <label className="hidden h-7 items-center gap-1 border border-border bg-surface-1 px-2 text-[11px] text-muted xl:flex">
+            <span>Urutkan</span>
+            <select
+              value={sortKey}
+              onChange={(event) => {
+                setSortKey(event.target.value as SortKey);
+                setSortDir("asc");
+              }}
+              className="h-6 border-0 bg-transparent pr-1 text-[11px] font-medium text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+              aria-label="Urutkan unit"
+            >
+              <option value="plate_number">Unit</option>
+              <option value="driver_name">Pengemudi</option>
+              <option value="status">Status</option>
+              <option value="speed">Kecepatan</option>
+              <option value="last_update">Update</option>
+            </select>
+          </label>
           {viewMode === "map" && (
             <>
               <div
-                className="flex h-8 items-center gap-1 border border-border bg-surface-2 p-0.5"
+                className="flex h-7 items-center gap-1 border border-border bg-surface-2 p-0.5"
                 role="group"
                 aria-label="Jenis peta"
               >
@@ -674,7 +679,7 @@ function TrackingPageContent() {
                       type="button"
                       onClick={() => handleLayerChange(layer)}
                       className={`
-                        h-7 whitespace-nowrap px-2 text-sm font-medium transition-all duration-200 focus-visible:outline-2 focus-visible:outline-brand xl:px-3
+                        h-6 whitespace-nowrap px-2 text-xs font-medium transition-all duration-200 focus-visible:outline-2 focus-visible:outline-brand
                         ${active
                           ? "bg-brand text-white shadow-sm"
                           : "text-muted hover:text-foreground hover:bg-surface-3"
@@ -733,7 +738,7 @@ function TrackingPageContent() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Cari plat atau pengemudi..."
-                className="h-9 w-64 rounded-lg border border-border bg-surface-2 pl-9 pr-4 text-sm text-foreground placeholder:text-faint transition-all duration-200 focus:border-brand focus:bg-surface-1 focus:outline-none focus:ring-2 focus:ring-brand/20"
+                className="h-8 w-60 rounded-md border border-border bg-surface-2 pl-9 pr-3 text-xs text-foreground placeholder:text-faint transition-all duration-200 focus:border-brand focus:bg-surface-1 focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
             </div>
           )}
@@ -742,14 +747,14 @@ function TrackingPageContent() {
 
       {/* ── CONTENT ────────────────────────────────────────────────────────── */}
       {viewMode === "map" ? (
-        <div className="grid min-h-0 flex-1 grid-cols-[320px_minmax(0,1fr)] overflow-hidden">
+        <div className="grid min-h-0 flex-1 overflow-hidden" style={{ gridTemplateColumns: `${W_LIST}px minmax(0, 1fr)` }}>
           {/* ── LEFT: Vehicle List ─────────────────────────────────────────── */}
           <aside
             id="tracking-vehicle-list"
             className="flex min-h-0 flex-col overflow-hidden border-r border-border bg-surface-1"
             aria-label="Daftar kendaraan"
           >
-            <div className="flex h-14 shrink-0 items-center border-b border-border bg-surface-1 px-4">
+            <div className="flex h-9 shrink-0 items-center border-b border-border bg-surface-1 px-3">
               {listSearchOpen ? (
                 <div className="relative flex w-full items-center gap-2">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -783,16 +788,16 @@ function TrackingPageContent() {
               ) : (
                 <>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">Daftar Armada</p>
-                    <p className="mt-0.5 text-xs text-muted">{filteredVehicles.length} unit</p>
+                    <p className="truncate text-[13px] font-semibold text-foreground">Daftar Armada</p>
+                    <p className="text-[11px] text-muted">{filteredVehicles.length} unit</p>
                   </div>
-                  <span className="mr-1 flex h-7 shrink-0 items-center bg-surface-2 px-2.5 text-xs font-medium text-muted">
+                  <span className="mr-1 flex h-6 shrink-0 items-center bg-surface-2 px-2 text-[11px] font-medium text-muted">
                     {Object.keys(groupedVehicles).length} grup
                   </span>
                   <button
                     type="button"
                     onClick={() => setListSearchOpen(true)}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand"
                     aria-label="Cari armada"
                   >
                     <Search className="h-4 w-4" />
@@ -812,7 +817,7 @@ function TrackingPageContent() {
                     {/* Group header */}
                     <button
                       onClick={() => toggleGroup(groupKey)}
-                      className="sticky top-0 z-10 flex h-11 w-full items-center gap-3 border-b border-border bg-surface-1/95 px-4 text-left backdrop-blur-sm transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand"
+                    className="sticky top-0 z-10 flex h-9 w-full items-center gap-2.5 border-b border-border bg-surface-1/95 px-4 text-left backdrop-blur-sm transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand"
                       aria-expanded={!isCollapsed}
                       aria-controls={`group-${groupKey}`}
                     >
@@ -820,13 +825,13 @@ function TrackingPageContent() {
                         className={`h-4 w-4 text-muted shrink-0 transition-transform duration-200 ${!isCollapsed ? "rotate-90" : ""}`}
                       />
                       <span
-                        className="h-2.5 w-2.5 rounded-full shrink-0 shadow-sm"
+                        className="h-2 w-2 rounded-full shrink-0 shadow-sm"
                         style={{ background: STATUS_META[groupKey].colorVar }}
                       />
-                      <span className="flex-1 text-sm font-semibold text-foreground">
+                      <span className="flex-1 text-[13px] font-semibold text-foreground">
                         {STATUS_META[groupKey].label}
                       </span>
-                      <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold tabular-nums text-muted">
+                      <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-muted">
                         {groupedVehicles[groupKey].length}
                       </span>
                     </button>
@@ -846,38 +851,39 @@ function TrackingPageContent() {
                               }}
                               onClick={() => handleSelect(v.id)}
                               onKeyDown={(event) => handleVehicleRowKeyDown(event, v.id)}
-                              className={`group w-full border-b border-border/50 px-4 py-3.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-inset ${
+                              className={`v2-selectable-row group w-full border-b border-border/50 px-4 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-inset ${
                                 isSelected
                                   ? "bg-brand/10"
                                   : "hover:bg-surface-2/50"
                               }`}
+                              data-selected={isSelected}
                               aria-pressed={isSelected}
                               aria-label={`${v.plate_number}, ${v.driver_name?.trim() || "tanpa pengemudi"}, ${STATUS_META[canonicalStatus].label}`}
                             >
                               {/* Header row */}
                               <div className="flex items-center justify-between gap-2">
-                                <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
-                                  <p className={`shrink-0 whitespace-nowrap font-mono text-base font-bold tabular-nums ${isSelected ? "text-brand" : "text-foreground"}`}>
+                                <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                                  <p className={`shrink-0 whitespace-nowrap font-mono text-sm font-bold tabular-nums ${isSelected ? "text-brand" : "text-foreground"}`}>
                                     {v.plate_number}
                                   </p>
-                                  <p className={`min-w-0 truncate text-sm ${isSelected ? "text-brand/70" : "text-muted"}`}>
+                                  <p className={`min-w-0 truncate text-xs ${isSelected ? "text-brand/70" : "text-muted"}`}>
                                     {v.driver_name || "Tanpa driver"}
                                   </p>
                                 </div>
                                 <span
-                                  className="h-2 w-2 shrink-0 rounded-full shadow-sm"
+                                  className="h-1.5 w-1.5 shrink-0 rounded-full shadow-sm"
                                   style={{ background: STATUS_META[canonicalStatus].colorVar }}
                                 />
                               </div>
                               {/* Stats row */}
-                              <div className="mt-2 flex items-center gap-4 text-xs">
-                                <span className="flex items-center gap-1.5 text-muted">
-                                  <Navigation className="h-3.5 w-3.5" />
+                              <div className="mt-1.5 flex items-center gap-3 text-[11px]">
+                                <span className="flex items-center gap-1 text-muted">
+                                  <Navigation className="h-3 w-3" />
                                   <span className="font-mono tabular-nums font-medium">{v.speed}</span>
                                   <span>km/j</span>
                                 </span>
-                                <span className="flex items-center gap-1.5 text-muted">
-                                  <Fuel className="h-3.5 w-3.5" />
+                                <span className="flex items-center gap-1 text-muted">
+                                  <Fuel className="h-3 w-3" />
                                   <span className="font-mono tabular-nums font-medium">{v.fuel_level}</span>
                                   <span>%</span>
                                 </span>
@@ -918,7 +924,7 @@ function TrackingPageContent() {
         </div>
       ) : (
         /* ── TABLE VIEW ─────────────────────────────────────────────────── */
-        <div className="flex-1 overflow-auto bg-surface-2/30 p-4">
+            <div className="flex-1 overflow-auto bg-surface-2/30 p-2">
           {loading ? (
             <div className="p-4 space-y-3">
               {Array.from({ length: 6 }).map((_, i) => (
@@ -936,11 +942,11 @@ function TrackingPageContent() {
           ) : (
             <div
               id="tracking-operational-table"
-              className="min-w-[1000px] overflow-hidden rounded-xl border border-border bg-surface-1 shadow-sm"
+              className="min-w-[1000px] overflow-hidden rounded-md border border-border bg-surface-1"
             >
-              <TableContainer scrollable>
+              <TableContainer scrollable className="v2-ledger--compact [&_th]:!h-8 [&_th]:!px-3 [&_th]:!py-0 [&_td]:!px-3 [&_td]:!py-1.5">
                 <TableHead>
-                  <tr className="bg-gradient-to-r from-surface-2 to-surface-1">
+                  <tr>
                     <TableHeadCell
                       id="th-plate"
                       sortable
@@ -998,28 +1004,28 @@ function TrackingPageContent() {
                         onClick={() => handleSelect(v.id)}
                       >
                         <TableCell>
-                          <span className="font-mono text-base font-bold tabular-nums">
+                          <span className="font-mono text-sm font-bold tabular-nums">
                             {v.plate_number}
                           </span>
                         </TableCell>
                         <TableCell>
-                          <span className="text-sm font-medium">
+                          <span className="text-xs font-medium">
                             {v.driver_name || "—"}
                           </span>
                         </TableCell>
                         <TableCell>
-                          <span className="text-sm">
+                          <span className="text-xs">
                             {v.brand} {v.model}
                           </span>
                         </TableCell>
                         <TableCell numeric>
-                          <span className="font-mono text-base tabular-nums font-semibold">
+                          <span className="font-mono text-sm tabular-nums font-semibold">
                             {v.speed} <span className="text-muted font-normal">km/j</span>
                           </span>
                         </TableCell>
                         <TableCell numeric>
-                          <div className="flex items-center justify-end gap-2">
-                            <div className="w-12 h-2 rounded-full bg-surface-3 overflow-hidden">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <div className="h-1.5 w-10 overflow-hidden rounded-full bg-surface-3">
                               <div
                                 className="h-full rounded-full transition-all duration-300"
                                 style={{
@@ -1032,16 +1038,16 @@ function TrackingPageContent() {
                                 }}
                               />
                             </div>
-                            <span className="font-mono text-sm tabular-nums font-medium text-foreground w-10 text-right">
+                            <span className="w-9 text-right font-mono text-xs font-medium tabular-nums text-foreground">
                               {v.fuel_level}%
                             </span>
                           </div>
                         </TableCell>
                         <TableCell>
-                          <StatusPill status={v.status as any} />
+                          <StatusPill status={v.status as any} className="!gap-1 !px-2 !py-0.5 !text-xs" />
                         </TableCell>
                         <TableCell>
-                          <span className="font-mono text-sm tabular-nums text-muted">
+                          <span className="font-mono text-xs tabular-nums text-muted">
                             {timeAgo(v.last_update)}
                           </span>
                         </TableCell>
