@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useMemo, useState } from "react";
-import maplibregl, { Map as MLMap, Marker } from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
+
+if (typeof window !== "undefined") {
+  maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+}
+
+import { Map as MLMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { OPERATIONAL_MAP_STYLE } from "./types";
 import { toLngLat, toLngLatArray, isValidLngLat, buildFitBounds } from "@/lib/geo";

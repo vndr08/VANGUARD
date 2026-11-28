@@ -15,7 +15,7 @@ function isAuthorised(request: NextRequest, username: string, password: string):
   }
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const username = process.env.STAGING_ACCESS_USER;
   const password = process.env.STAGING_ACCESS_PASSWORD;
 

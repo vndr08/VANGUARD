@@ -225,15 +225,16 @@ function buildEvents(vehicle: ReplayVehicle, dataset: OperationsDataset): Histor
 
 const TripReplayMap = dynamic(
   () => import("maplibre-gl").then((mod) => {
+    mod.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
     return function MapComponent(props: {
       className?: string;
       vehicle: ReplayVehicle;
       progress: number;
     }) {
       const { className, vehicle, progress } = props;
-      const mapRef = useRef<maplibregl.Map | null>(null);
+      const mapRef = useRef<import("maplibre-gl").Map | null>(null);
       const containerRef = useRef<HTMLDivElement | null>(null);
-      const markerInstanceRef = useRef<maplibregl.Marker | null>(null);
+      const markerInstanceRef = useRef<import("maplibre-gl").Marker | null>(null);
       const markerElRef = useRef<HTMLDivElement | null>(null);
 
       // ── Memoize telemetry processing so it recomputes ONLY when progress changes

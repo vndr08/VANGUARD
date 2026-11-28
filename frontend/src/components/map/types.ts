@@ -2,7 +2,7 @@
  * VANGUARD Map Types
  * Source: DESIGN.md §7, §2.3, §3
  */
-import type maplibregl from "maplibre-gl";
+import type * as maplibregl from "maplibre-gl";
 
 import type { Vehicle } from "@/types";
 

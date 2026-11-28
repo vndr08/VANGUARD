@@ -43,7 +43,7 @@ class TelemetryInputContractTests(unittest.TestCase):
 
 class ApplicationContractTests(unittest.TestCase):
     def test_required_routes_are_registered(self):
-        routes = {route.path for route in app.routes}
+        routes = set(app.openapi()["paths"])
         self.assertTrue(
             {
                 "/api/health",
@@ -55,9 +55,18 @@ class ApplicationContractTests(unittest.TestCase):
                 "/api/operations/",
                 "/api/operations/tasks",
                 "/api/operations/tasks/{task_id}/transition",
-                "/ws/tracking",
             }.issubset(routes)
         )
+
+
+class WebSocketContractTests(unittest.TestCase):
+    def test_tracking_websocket_connects(self):
+        client = TestClient(app)
+        try:
+            with client.websocket_connect("/ws/tracking"):
+                pass
+        finally:
+            client.close()
 
 
 class OperationsContractTests(unittest.TestCase):

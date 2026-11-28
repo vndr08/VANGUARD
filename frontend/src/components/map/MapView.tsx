@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, forwardRef, useImperativeHandle } from "react";
-import maplibregl, { Map as MLMap, Marker } from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
+
+if (typeof window !== "undefined") {
+  maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+}
+
+import { Map as MLMap, Marker } from "maplibre-gl";
 import type { Feature, LineString, Polygon } from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { motion } from "motion/react";
