@@ -43,8 +43,8 @@ class Vehicle(Base):
     engine_on = Column(Boolean, default=False)
     fuel_level = Column(Float, default=100)
     odometer = Column(Float, default=0)
-    last_update = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    last_update = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     driver = relationship("Driver", back_populates="vehicle")
     telemetry_logs = relationship("TelemetryLog", back_populates="vehicle")
@@ -62,7 +62,7 @@ class Driver(Base):
     license_type = Column(String(10), default="B2")
     rfid_tag = Column(String(50), unique=True, nullable=True)
     status = Column(String(20), default="active")
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
     vehicle = relationship("Vehicle", back_populates="driver", uselist=False)
     operational_tasks = relationship("OperationalTask", back_populates="driver")
@@ -81,7 +81,7 @@ class TelemetryLog(Base):
     fuel_level = Column(Float, nullable=True)
     odometer = Column(Float, nullable=True)
     event_type = Column(String(30), nullable=True)
-    timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+    timestamp = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True)
 
     vehicle = relationship("Vehicle", back_populates="telemetry_logs")
 
@@ -98,7 +98,7 @@ class TelemetryReceipt(Base):
     source = Column(String(30), nullable=False)
     source_position_id = Column(String(64), nullable=False)
     vehicle_id = Column(Integer, ForeignKey("vehicles.id"), nullable=False, index=True)
-    received_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    received_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
 
 class Geofence(Base):
@@ -111,7 +111,7 @@ class Geofence(Base):
     longitude = Column(Float, nullable=False)
     radius = Column(Float, nullable=False, default=500)
     fence_type = Column(String(20), default="checkpoint")
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 class OperationalTask(Base):
@@ -128,13 +128,13 @@ class OperationalTask(Base):
     driver_id = Column(Integer, ForeignKey("drivers.id"), nullable=True, index=True)
     status = Column(String(24), nullable=False, default="assigned", index=True)
     completion_mode = Column(String(16), nullable=False, default="manual")
-    planned_start_at = Column(DateTime, nullable=False)
-    planned_end_at = Column(DateTime, nullable=False)
-    actual_start_at = Column(DateTime, nullable=True)
-    actual_end_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    planned_start_at = Column(DateTime(timezone=True), nullable=False)
+    planned_end_at = Column(DateTime(timezone=True), nullable=False)
+    actual_start_at = Column(DateTime(timezone=True), nullable=True)
+    actual_end_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
     updated_at = Column(
-        DateTime,
+        DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
         nullable=False,
@@ -163,10 +163,10 @@ class OperationalTrip(Base):
     destination_name = Column(String(160), nullable=False)
     destination_latitude = Column(Float, nullable=False)
     destination_longitude = Column(Float, nullable=False)
-    planned_departure_at = Column(DateTime, nullable=False)
-    planned_arrival_at = Column(DateTime, nullable=False)
-    actual_departure_at = Column(DateTime, nullable=True)
-    actual_arrival_at = Column(DateTime, nullable=True)
+    planned_departure_at = Column(DateTime(timezone=True), nullable=False)
+    planned_arrival_at = Column(DateTime(timezone=True), nullable=False)
+    actual_departure_at = Column(DateTime(timezone=True), nullable=True)
+    actual_arrival_at = Column(DateTime(timezone=True), nullable=True)
     distance_km = Column(Float, nullable=True)
     traveled_km = Column(Float, nullable=False, default=0)
     average_speed_kph = Column(Float, nullable=True)
@@ -188,7 +188,7 @@ class OperationalEvent(Base):
     trip_id = Column(String(64), ForeignKey("operational_trips.id"), nullable=False, index=True)
     vehicle_id = Column(Integer, ForeignKey("vehicles.id"), nullable=False, index=True)
     event_type = Column(String(32), nullable=False, index=True)
-    occurred_at = Column(DateTime, nullable=False, index=True)
+    occurred_at = Column(DateTime(timezone=True), nullable=False, index=True)
     latitude = Column(Float, nullable=True)
     longitude = Column(Float, nullable=True)
     payload = Column(JSON, nullable=True)

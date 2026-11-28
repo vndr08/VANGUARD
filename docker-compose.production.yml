@@ -1,0 +1,95 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vanguard
+      POSTGRES_USER: vanguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - vanguard-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vanguard -d vanguard"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - vanguard-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+asyncpg://vanguard:${POSTGRES_PASSWORD}@db:5432/vanguard
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: https://${VANGUARD_DOMAIN}
+      TRACCAR_FORWARD_TOKEN: ${TRACCAR_FORWARD_TOKEN:?set TRACCAR_FORWARD_TOKEN in .env}
+      TRACCAR_DEVICE_VEHICLE_MAP: ${TRACCAR_DEVICE_VEHICLE_MAP:-1:1}
+      TELEMETRY_WRITE_TOKEN: ${TELEMETRY_WRITE_TOKEN:?set TELEMETRY_WRITE_TOKEN in .env}
+      OPERATOR_WRITE_TOKEN: ${OPERATOR_WRITE_TOKEN:?set OPERATOR_WRITE_TOKEN in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        API_PROXY_URL: http://backend:8000
+    restart: unless-stopped
+    environment:
+      API_PROXY_URL: http://backend:8000
+      OPERATOR_WRITE_TOKEN: ${OPERATOR_WRITE_TOKEN:?set OPERATOR_WRITE_TOKEN in .env}
+      NEXT_PUBLIC_MAINTENANCE_MODE: "off"
+    depends_on:
+      - backend
+
+  traccar:
+    image: traccar/traccar:latest
+    restart: unless-stopped
+    ports:
+      - "5023:5023/tcp"
+      - "127.0.0.1:8082:8082/tcp"
+    volumes:
+      - traccar-data:/opt/traccar/data
+      - traccar-logs:/opt/traccar/logs
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+      - "443:443/udp"
+    environment:
+      VANGUARD_DOMAIN: ${VANGUARD_DOMAIN:?set VANGUARD_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - frontend
+
+volumes:
+  vanguard-postgres:
+  vanguard-redis:
+  traccar-data:
+  traccar-logs:
+  caddy-data:
+  caddy-config:
